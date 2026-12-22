@@ -46,13 +46,28 @@ unsafe fn release_top(hwnd: HWND) {
 }
 
 unsafe fn sync(hwnd: HWND) {
-    if mac_dock() {
+    if !mac_dock() {
+        release_top(hwnd);
+        if IsWindowVisible(hwnd) != 0 { ShowWindow(hwnd, SW_HIDE); }
+        return;
+    }
+    // Normal maximized windows stay below the reserved menu strip. True fullscreen
+    // releases that reservation and reveals the menu only at the top screen edge.
+    if fullscreen_now(hwnd) {
+        release_top(hwnd);
+        let [_, top, _, _] = barmon::rect();
+        let mut pt: POINT = zeroed();
+        GetCursorPos(&mut pt);
+        if pt.y <= top + height() {
+            place(hwnd);
+            if IsWindowVisible(hwnd) == 0 { ShowWindow(hwnd, SW_SHOWNOACTIVATE); }
+        } else if IsWindowVisible(hwnd) != 0 {
+            ShowWindow(hwnd, SW_HIDE);
+        }
+    } else {
         reserve_top(hwnd);
         place(hwnd);
         if IsWindowVisible(hwnd) == 0 { ShowWindow(hwnd, SW_SHOWNOACTIVATE); }
-    } else {
-        release_top(hwnd);
-        if IsWindowVisible(hwnd) != 0 { ShowWindow(hwnd, SW_HIDE); }
     }
 }
 
@@ -106,52 +121,50 @@ unsafe fn paint(hwnd: HWND) {
     let _ = h;
 }
 
-unsafe fn show_menu(hwnd: HWND, which: u32) {
-    let menu = CreatePopupMenu();
-    if menu.is_null() { return; }
-    match which {
-        MENU_APP => {
-            AppendMenuW(menu, MF_STRING, 101, wide("About WinRust").as_ptr());
-            AppendMenuW(menu, MF_STRING, 102, wide("System Settings…").as_ptr());
-            AppendMenuW(menu, MF_SEPARATOR, 0, null());
-            AppendMenuW(menu, MF_STRING, 103, wide("Open File Explorer").as_ptr());
-        }
-        MENU_FILE => {
-            AppendMenuW(menu, MF_STRING, 103, wide("New Explorer Window").as_ptr());
-            AppendMenuW(menu, MF_STRING, 104, wide("Open Downloads").as_ptr());
-        }
-        MENU_EDIT => {
-            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, wide("Undo").as_ptr());
-            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, wide("Cut").as_ptr());
-            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, wide("Copy").as_ptr());
-            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, wide("Paste").as_ptr());
-        }
-        MENU_VIEW => {
-            AppendMenuW(menu, MF_STRING, 105, wide("Show Desktop").as_ptr());
-            AppendMenuW(menu, MF_STRING, 102, wide("Appearance Settings…").as_ptr());
-        }
-        MENU_WINDOW => {
-            AppendMenuW(menu, MF_STRING, 106, wide("Minimize All").as_ptr());
-            AppendMenuW(menu, MF_STRING, 105, wide("Show Desktop").as_ptr());
-        }
-        _ => {
-            AppendMenuW(menu, MF_STRING, 101, wide("About WinRust").as_ptr());
-            AppendMenuW(menu, MF_STRING, 102, wide("System Settings…").as_ptr());
-        }
-    }
+unsafe fn open_macos_settings() {
+    let Some(exe) = std::env::current_exe().ok().map(|p| p.with_file_name("macos-settings.exe")).filter(|p| p.exists()) else {
+        MessageBoxW(WINDOW.load(Relaxed) as HWND, wide("macos-settings.exe was not found beside WinRust. Reinstall WinRust to restore the macOS Settings app.").as_ptr(), wide("System Settings").as_ptr(), MB_OK | MB_ICONWARNING);
+        return;
+    };
+    let _ = winrust_common::launch::executable_args(&exe, &[]);
+}
+
+unsafe fn show_menu(_hwnd: HWND, which: u32) {
+    use fly::MItem;
+    let (labels, action_ids): (Vec<&str>, Vec<u32>) = match which {
+        MENU_APP => (vec!["About WinRust", "System Settings…", "", "Open File Explorer"], vec![101, 102, 0, 103]),
+        MENU_FILE => (vec!["New Explorer Window", "Open Downloads"], vec![103, 104]),
+        MENU_EDIT => (vec!["Undo", "Cut", "Copy", "Paste"], vec![0, 0, 0, 0]),
+        MENU_VIEW => (vec!["Show Desktop", "Appearance Settings…"], vec![105, 102]),
+        MENU_WINDOW => (vec!["Minimize All", "Show Desktop"], vec![106, 105]),
+        _ => (vec!["About WinRust", "System Settings…"], vec![101, 102]),
+    };
+    let items = labels.iter().map(|label| {
+        if label.is_empty() { MItem::new("").sep() } else { MItem::new(*label) }
+    }).collect();
     let mut pt: POINT = zeroed();
     GetCursorPos(&mut pt);
-    let chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hwnd, null());
-    DestroyMenu(menu);
-    match chosen {
-        101 => { MessageBoxW(hwnd, wide("WinRust brings a macOS-inspired desktop experience to Windows.").as_ptr(), wide("About WinRust").as_ptr(), MB_OK | MB_ICONINFORMATION); }
-        102 => { let _ = Command::new("cmd").args(["/C", "start", "", "ms-settings:"]).creation_flags(0x08000000).spawn(); }
-        103 => { let _ = Command::new("explorer.exe").spawn(); }
-        104 => { let path = std::env::var("USERPROFILE").unwrap_or_default() + "\\Downloads"; let _ = Command::new("explorer.exe").arg(path).spawn(); }
-        105 => { let (down, up) = winrust_common::desktop::toggle_report(); let _ = (down, up); }
-        106 => { let mut w = GetTopWindow(null_mut()); while !w.is_null() { let next = GetWindow(w, GW_HWNDNEXT); if w != hwnd && IsWindowVisible(w) != 0 && IsIconic(w) == 0 { ShowWindow(w, SW_MINIMIZE); } w = next; } }
-        _ => {}
-    }
+    fly::menu(pt.x, None, items, move |index| {
+        let Some(id) = action_ids.get(index).copied() else { return };
+        unsafe {
+            match id {
+                101 => { MessageBoxW(WINDOW.load(Relaxed) as HWND, wide("WinRust brings a macOS-inspired desktop experience to Windows.").as_ptr(), wide("About WinRust").as_ptr(), MB_OK | MB_ICONINFORMATION); }
+                102 => open_macos_settings(),
+                103 => { let _ = Command::new("explorer.exe").spawn(); }
+                104 => { let path = std::env::var("USERPROFILE").unwrap_or_default() + "\\Downloads"; let _ = Command::new("explorer.exe").arg(path).spawn(); }
+                105 => { let (down, up) = winrust_common::desktop::toggle_report(); let _ = (down, up); }
+                106 => {
+                    let mut w = GetTopWindow(null_mut());
+                    while !w.is_null() {
+                        let next = GetWindow(w, GW_HWNDNEXT);
+                        if w != WINDOW.load(Relaxed) as HWND && IsWindowVisible(w) != 0 && IsIconic(w) == 0 { ShowWindow(w, SW_MINIMIZE); }
+                        w = next;
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
