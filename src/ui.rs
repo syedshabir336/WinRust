@@ -101,7 +101,7 @@ pub(crate) const BTN_W: f32 = 130.0;
 const N_ROWS: usize = {
     let (mut n, mut i) = (0, 0);
     while i < PLUGINS.len() {
-        if PLUGINS[i].actions.is_some() {
+        if PLUGINS[i].actions.is_some() && PLUGINS[i].bulk {
             n += 1;
         }
         i += 1;
