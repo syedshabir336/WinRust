@@ -25,6 +25,7 @@ fn radios() -> Vec<Radio> {
 }
 
 static WIFI_RADIO_CACHE: OnceLock<Mutex<Option<(Instant, Option<bool>)>>> = OnceLock::new();
+static WIFI_WLAN_CACHE: OnceLock<Mutex<Option<(Instant, Option<(bool, bool)>)>>> = OnceLock::new();
 static BT_RADIO_CACHE: OnceLock<Mutex<Option<(Instant, Option<bool>)>>> = OnceLock::new();
 static WIFI_LIST_CACHE: OnceLock<Mutex<Option<(Instant, Vec<(String, u32, bool)>)>>> = OnceLock::new();
 static BRIGHTNESS_CACHE: OnceLock<Mutex<Option<(Instant, Option<(u32, u32, u32)>)>>> = OnceLock::new();
@@ -57,13 +58,17 @@ pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), &'static str> {
     }
     let cache = if kind == RadioKind::WiFi { &WIFI_RADIO_CACHE } else { &BT_RADIO_CACHE };
     if let Ok(mut slot) = cache.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
+    if kind == RadioKind::WiFi { if let Ok(mut slot) = WIFI_WLAN_CACHE.get_or_init(|| Mutex::new(None)).lock() { *slot = None; } }
     if denied { Err("Windows denied radio control. Check the device-radio privacy permission or hardware switch.") }
     else { Ok(()) }
 }
 
 /// Read the first WLAN adapter's software radio state. Hardware-disabled radios are reported separately.
 pub fn wifi_radio() -> Option<(bool, bool)> {
-    unsafe {
+    if let Some((at, value)) = WIFI_WLAN_CACHE.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| *v) {
+        if at.elapsed() < Duration::from_secs(1) { return value; }
+    }
+    let value = unsafe {
         let (mut version, mut handle) = (0u32, null_mut());
         if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return None; }
         let mut list: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
