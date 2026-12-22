@@ -1,6 +1,6 @@
 //! Direct Windows device controls used by the macOS-style settings surface.
 //! All mutations go through documented Win32 / WinRT / Core Audio APIs.
-use std::ptr::{null, null_mut};
+use std::{ptr::{null, null_mut}, sync::{Mutex, OnceLock}, time::{Duration, Instant}};
 use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
 use windows::Win32::{
     Media::Audio::{Endpoints::IAudioEndpointVolume},
@@ -24,11 +24,22 @@ fn radios() -> Vec<Radio> {
         .map(|items| items.into_iter().collect()).unwrap_or_default()
 }
 
+static WIFI_RADIO_CACHE: OnceLock<Mutex<Option<(Instant, Option<bool>)>>> = OnceLock::new();
+static BT_RADIO_CACHE: OnceLock<Mutex<Option<(Instant, Option<bool>)>>> = OnceLock::new();
+static WIFI_LIST_CACHE: OnceLock<Mutex<Option<(Instant, Vec<(String, u32, bool)>)>>> = OnceLock::new();
+static BRIGHTNESS_CACHE: OnceLock<Mutex<Option<(Instant, Option<(u32, u32, u32)>)>>> = OnceLock::new();
+
 pub fn radio_state(kind: RadioKind) -> Option<bool> {
+    let cache = if kind == RadioKind::WiFi { &WIFI_RADIO_CACHE } else { &BT_RADIO_CACHE };
+    if let Some((at, value)) = cache.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| *v) {
+        if at.elapsed() < Duration::from_secs(1) { return value; }
+    }
     let all = radios();
     let matching: Vec<_> = all.into_iter()
         .filter(|r| r.Kind().is_ok_and(|k| k == kind)).collect();
-    (!matching.is_empty()).then(|| matching.iter().any(|r| r.State().is_ok_and(|s| s == RadioState::On)))
+    let value = (!matching.is_empty()).then(|| matching.iter().any(|r| r.State().is_ok_and(|s| s == RadioState::On)));
+    if let Ok(mut slot) = cache.get_or_init(|| Mutex::new(None)).lock() { *slot = Some((Instant::now(), value)); }
+    value
 }
 
 pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), &'static str> {
@@ -44,6 +55,8 @@ pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), &'static str> {
             _ => denied = true,
         }
     }
+    let cache = if kind == RadioKind::WiFi { &WIFI_RADIO_CACHE } else { &BT_RADIO_CACHE };
+    if let Ok(mut slot) = cache.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
     if denied { Err("Windows denied radio control. Check the device-radio privacy permission or hardware switch.") }
     else { Ok(()) }
 }
@@ -79,6 +92,9 @@ pub fn wifi_radio() -> Option<(bool, bool)> {
 }
 
 pub fn wifi_networks() -> Vec<(String, u32, bool)> {
+    if let Some((at, value)) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| v.clone()) {
+        if at.elapsed() < Duration::from_secs(3) { return value; }
+    }
     unsafe {
         let (mut version, mut handle) = (0u32, null_mut());
         if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return vec![]; }
@@ -104,6 +120,9 @@ pub fn wifi_networks() -> Vec<(String, u32, bool)> {
         WlanFreeMemory(interfaces as _);
         WlanCloseHandle(handle, null());
         out.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1)));
+        if let Ok(mut slot) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock() {
+            *slot = Some((Instant::now(), out.clone()));
+        }
         out
     }
 }
@@ -141,6 +160,7 @@ pub fn wifi_connect_saved(ssid: &str) -> bool {
                     dot11BssType: dot11_BSS_type_infrastructure, dwFlags: 0,
                 };
                 connected = WlanConnect(handle, &iface.InterfaceGuid, &params, null()) == ERROR_SUCCESS;
+                WlanFreeMemory(available as _);
                 break 'adapters;
             }
             WlanFreeMemory(available as _);
@@ -218,12 +238,22 @@ fn physical_monitors() -> BrightnessMonitors {
 }
 
 pub fn brightness() -> Option<(u32, u32, u32)> {
+    if let Some((at, value)) = BRIGHTNESS_CACHE.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| *v) {
+        if at.elapsed() < Duration::from_secs(2) { return value; }
+    }
     let monitors = physical_monitors();
     for m in &monitors.0 {
         let (mut min, mut cur, mut max) = (0, 0, 0);
         if unsafe { GetMonitorBrightness(m.handle, &mut min, &mut cur, &mut max) } != 0 {
-            return Some((min, cur, max));
+            let value = Some((min, cur, max));
+            if let Ok(mut slot) = BRIGHTNESS_CACHE.get_or_init(|| Mutex::new(None)).lock() {
+                *slot = Some((Instant::now(), value));
+            }
+            return value;
         }
+    }
+    if let Ok(mut slot) = BRIGHTNESS_CACHE.get_or_init(|| Mutex::new(None)).lock() {
+        *slot = Some((Instant::now(), None));
     }
     None
 }
@@ -238,5 +268,6 @@ pub fn set_brightness(percent: u32) -> bool {
             changed |= unsafe { SetMonitorBrightness(m.handle, value) } != 0;
         }
     }
+    if let Ok(mut slot) = BRIGHTNESS_CACHE.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
     changed
 }
