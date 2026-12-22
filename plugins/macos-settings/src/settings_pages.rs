@@ -45,7 +45,7 @@ fn pane(page: usize) -> Option<Pane> {
 }
 
 /// Draw one individually-labelled pane. The prototype controls are intentionally scoped to WinRust.
-pub fn show(ui: &mut Ui, page: usize, flags: &mut [bool; 35], modes: &mut [usize; 35]) {
+pub fn show(ui: &mut Ui, page: usize, flags: &mut [bool; 70], modes: &mut [usize; 35]) {
     let Some(p) = pane(page) else { return };
     ui.caption(p.intro);
     ui.space(10.0);
@@ -56,7 +56,7 @@ pub fn show(ui: &mut Ui, page: usize, flags: &mut [bool; 35], modes: &mut [usize
         });
         ui.separator();
         SettingsRow::new(p.second).icon(Icon::Bell, Color::BLUE).show(ui, |ui| {
-            ui.add(Toggle::new(&mut flags[page + 0]));
+            ui.add(Toggle::new(&mut flags[page + 35]));
         });
         ui.separator();
         SettingsRow::new("Preferred behaviour").icon(Icon::Gear, Color::PURPLE).show(ui, |ui| {
