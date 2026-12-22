@@ -78,8 +78,8 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     let mut action_result: Option<&str> = None;
                     for (name, signal, connected) in networks.iter().take(12) {
                         ui.horizontal(|ui| {
-                            ui.secondary(if *connected { format!("✓  {name}") } else { name.clone() });
-                            ui.secondary(format!("{signal}%"));
+                            ui.secondary(&if *connected { format!("✓  {name}") } else { name.clone() });
+                            ui.secondary(&format!("{signal}%"));
                             if *connected {
                                 if ui.link("Disconnect").clicked() {
                                     action_result = Some(if crate::system_controls::wifi_disconnect() { "Disconnected." } else { "Windows could not disconnect this adapter." });
@@ -118,7 +118,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             section(ui, "Battery", |ui| {
                 match crate::system_controls::battery() {
                     Some((percent, plugged, present)) if present => {
-                        ui.heading(format!("{percent}%"));
+                        ui.heading(&format!("{percent}%"));
                         ui.caption(if plugged { "Power source: AC adapter" } else { "Power source: battery" });
                     }
                     Some(_) => ui.caption("Windows reports that this PC has no battery."),
@@ -130,7 +130,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             section(ui, "Sound", |ui| {
                 match crate::system_controls::volume() {
                     Some(value) => {
-                        ui.secondary(format!("Output volume · {}%", (value * 100.0).round() as u32));
+                        ui.secondary(&format!("Output volume · {}%", (value * 100.0).round() as u32));
                         let mut level = ((value * 4.0).round() as usize).min(4);
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
@@ -156,7 +156,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 match crate::system_controls::brightness() {
                     Some((min, current, max)) if max > min => {
                         let percent = ((current - min) * 100 / (max - min)).min(100);
-                        ui.secondary(format!("Brightness · {percent}%"));
+                        ui.secondary(&format!("Brightness · {percent}%"));
                         let mut level = ((percent + 12) / 25).min(4) as usize;
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
