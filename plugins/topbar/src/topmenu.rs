@@ -202,5 +202,5 @@ pub(crate) unsafe fn init(instance: HINSTANCE) {
     SetLayeredWindowAttributes(hwnd, 0, 238, LWA_ALPHA);
     WINDOW.store(hwnd as isize, Relaxed);
     sync(hwnd);
-    SetTimer(hwnd, 1, 1000, None);
+    SetTimer(hwnd, 1, 100, None); // poll the fullscreen reveal edge responsively
 }
