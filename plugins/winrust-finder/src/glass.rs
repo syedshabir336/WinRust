@@ -33,8 +33,9 @@ impl App for FinderSurface {
         ctx.theme.dark = !self.light;
         ctx.theme.adaptive = false;
         let base = if self.light { 0xF5F5F7 } else { 0x202023 };
-        ctx.background().fill(ctx.screen, Corner::Radius(0.0), Color::hex(base));
-        Panel::new("finder-surface", ctx.screen)
+        let screen = ctx.screen;
+        ctx.background().fill(screen, Corner::Radius(0.0), Color::hex(base));
+        Panel::new("finder-surface", screen)
             .corner(Corner::Radius(12.0))
             .material(Material::THICK)
             .padding(0.0)
