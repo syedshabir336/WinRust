@@ -129,12 +129,23 @@ unsafe fn open_macos_settings() {
     let _ = winrust_common::launch::executable_args(&exe, &[]);
 }
 
+// Send standard editing shortcuts to the application active before the flyout opened.
+unsafe fn send_edit_shortcut(target: HWND, key: u8) {
+    if target.is_null() || IsWindow(target) == 0 { return; }
+    SetForegroundWindow(target);
+    keybd_event(VK_CONTROL as u8, 0, 0, 0);
+    keybd_event(key, 0, 0, 0);
+    keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
+    keybd_event(VK_CONTROL as u8, 0, KEYEVENTF_KEYUP, 0);
+}
+
 unsafe fn show_menu(_hwnd: HWND, which: u32) {
     use fly::MItem;
+    let edit_target = GetForegroundWindow();
     let (labels, action_ids): (Vec<&str>, Vec<u32>) = match which {
         MENU_APP => (vec!["About WinRust", "System Settings…", "", "Open File Explorer"], vec![101, 102, 0, 103]),
         MENU_FILE => (vec!["New Explorer Window", "Open Downloads"], vec![103, 104]),
-        MENU_EDIT => (vec!["Undo", "Cut", "Copy", "Paste"], vec![0, 0, 0, 0]),
+        MENU_EDIT => (vec!["Undo", "Cut", "Copy", "Paste", "Delete", "Select All"], vec![107, 108, 109, 110, 111, 112]),
         MENU_VIEW => (vec!["Show Desktop", "Appearance Settings…"], vec![105, 102]),
         MENU_WINDOW => (vec!["Minimize All", "Show Desktop"], vec![106, 105]),
         _ => (vec!["About WinRust", "System Settings…"], vec![101, 102]),
@@ -152,15 +163,14 @@ unsafe fn show_menu(_hwnd: HWND, which: u32) {
                 102 => open_macos_settings(),
                 103 => { let _ = Command::new("explorer.exe").spawn(); }
                 104 => { let path = std::env::var("USERPROFILE").unwrap_or_default() + "\\Downloads"; let _ = Command::new("explorer.exe").arg(path).spawn(); }
-                105 => { let (down, up) = winrust_common::desktop::toggle_report(); let _ = (down, up); }
-                106 => {
-                    let mut w = GetTopWindow(null_mut());
-                    while !w.is_null() {
-                        let next = GetWindow(w, GW_HWNDNEXT);
-                        if w != WINDOW.load(Relaxed) as HWND && IsWindowVisible(w) != 0 && IsIconic(w) == 0 { ShowWindow(w, SW_MINIMIZE); }
-                        w = next;
-                    }
-                }
+                105 => { winrust_common::desktop::toggle(); }
+                106 => { winrust_common::desktop::toggle(); }
+                107 => send_edit_shortcut(edit_target, b'Z'),
+                108 => send_edit_shortcut(edit_target, b'X'),
+                109 => send_edit_shortcut(edit_target, b'C'),
+                110 => send_edit_shortcut(edit_target, b'V'),
+                111 => send_edit_shortcut(edit_target, 0x2E), // Delete
+                112 => send_edit_shortcut(edit_target, b'A'),
                 _ => {}
             }
         }
