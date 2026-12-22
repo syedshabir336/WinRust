@@ -48,4 +48,16 @@ pub(crate) const fn fitted_width(screen_w: i32, content_w: i32, min_w: i32) -> i
     let min_w = if min_w > 0 { min_w } else { 0 };
     if content_w > min_w { content_w } else { min_w }
 }
-
+/// Width of one Dock icon cell, shrinking evenly when the available row is crowded.
+/// Keep at least `min_px` so icons remain usable, but never exceed the natural cell width.
+pub(crate) const fn dock_cell(app_count: i32, available_px: i32, natural_px: i32, min_px: i32) -> i32 {
+    let natural_px = if natural_px > 0 { natural_px } else { 0 };
+    let min_px = if min_px > 0 { min_px } else { 0 };
+    if app_count <= 0 {
+        return natural_px;
+    }
+    let available_px = if available_px > 0 { available_px } else { 0 };
+    let fit_px = available_px / app_count;
+    let fit_px = if fit_px < natural_px { fit_px } else { natural_px };
+    if fit_px > min_px { fit_px } else { min_px }
+}
