@@ -16,6 +16,7 @@ use winrust_common::style::{self as st, GlassCfg};
 
 mod welcome; // the first-run page
 mod settings_pages; // in-app macOS-style preference panes
+mod system_controls; // direct Windows device APIs
 
 /// The accent colours of macOS, as `colors.txt` writes them.
 const ACCENTS: [(&str, &str, u32); 8] = [
@@ -683,6 +684,7 @@ fn shot(file: &str, app: &mut Glass, (w, h): (f32, f32)) -> Result<(), String> {
 }
 
 fn main() -> Result<(), String> {
+    system_controls::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut app = Glass::load();
     app.welcome = args.iter().any(|a| a == "--welcome") || st::welcome_due();
