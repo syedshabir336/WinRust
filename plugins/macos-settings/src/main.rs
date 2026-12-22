@@ -630,7 +630,7 @@ impl Glass {
                             SettingsRow::new("Account status").icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
                                 ui.secondary("Not available");
                             });
-                            SettingsRow::new("iCloud").icon(Icon::Cloud, Color::gray(0.45)).show(ui, |ui| {
+                            SettingsRow::new("iCloud").icon(Icon::Grid, Color::gray(0.45)).show(ui, |ui| {
                                 ui.secondary("Not available");
                             });
                             SettingsRow::new("Media & Purchases").icon(Icon::Photo, Color::gray(0.45)).show(ui, |ui| {
@@ -647,7 +647,7 @@ impl Glass {
                         section(ui, page_title, |ui| {
                             ui.caption("This settings pane is a visual placeholder. It does not change Windows settings yet.");
                             ui.separator();
-                            SettingsRow::new("Availability").icon(Icon::Info, Color::gray(0.45)).show(ui, |ui| {
+                            SettingsRow::new("Availability").icon(Icon::Eye, Color::gray(0.45)).show(ui, |ui| {
                                 ui.secondary("Not implemented");
                             });
                             ui.caption("WinRust will only enable controls here when a supported Windows implementation is available. Apple-only services remain unavailable.");
