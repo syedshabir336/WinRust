@@ -6,7 +6,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use rust_glass::headless::Headless;
@@ -21,6 +21,8 @@ struct RenderJob {
 }
 
 static TX: OnceLock<SyncSender<RenderJob>> = OnceLock::new();
+struct CachedFrame { width: u32, height: u32, light: bool, pixels: Vec<u8> }
+static FRAME: OnceLock<Mutex<Option<CachedFrame>>> = OnceLock::new();
 // 0 = not started, 1 = starting, 2 = ready, 3 = GPU unavailable.
 static STATE: AtomicU8 = AtomicU8::new(0);
 
@@ -66,9 +68,56 @@ pub(crate) fn warm() {
             host.resize(job.width.max(1), job.height.max(1), job.pixels_per_point);
             app.light = job.light;
             host.step(&mut app, 1.0 / 60.0, &[]);
-            let _ = job.reply.send(host.pixels());
+            let pixels = host.pixels();
+            if let Ok(mut frame) = FRAME.get_or_init(|| Mutex::new(None)).lock() {
+                *frame = Some(CachedFrame { width: job.width.max(1), height: job.height.max(1), light: job.light, pixels: pixels.clone() });
+            }
+            let _ = job.reply.send(pixels);
         }
     });
+}
+
+
+/// Queues a surface render without waiting for the GPU. The most recent frame is
+/// published by the worker and consumed by the Win32 paint path on a later pass.
+pub(crate) fn request(width: u32, height: u32, pixels_per_point: f32, light: bool) {
+    if STATE.load(Ordering::Acquire) != 2 { return; }
+    let (reply, _result) = sync_channel(1);
+    let job = RenderJob { width, height, pixels_per_point, light, reply };
+    if let Some(tx) = TX.get() { let _ = tx.try_send(job); }
+}
+
+fn cached_frame(width: u32, height: u32, light: bool) -> Option<Vec<u8>> {
+    let frame = FRAME.get()?.lock().ok()?;
+    let frame = frame.as_ref()?;
+    (frame.width == width && frame.height == height && frame.light == light).then(|| frame.pixels.clone())
+}
+
+/// Draws the latest matching RGBA frame into a Win32 HDC. Rendering itself is
+/// only queued here; this function never waits for the GPU.
+pub(crate) unsafe fn paint(dc: windows_sys::Win32::Graphics::Gdi::HDC, width: u32, height: u32, pixels_per_point: f32, light: bool) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{SetDIBitsToDevice, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS};
+    if width == 0 || height == 0 { return false; }
+    request(width, height, pixels_per_point, light);
+    let Some(mut rgba) = cached_frame(width, height, light) else { return false };
+    if rgba.len() < width as usize * height as usize * 4 { return false; }
+    // Win32 32-bit BI_RGB DIBs are BGRA; rust-glass exposes RGBA.
+    for px in rgba.chunks_exact_mut(4) { px.swap(0, 2); }
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width as i32,
+            biHeight: -(height as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            biSizeImage: (width * height * 4) as u32,
+            ..std::mem::zeroed()
+        },
+        bmiColors: [std::mem::zeroed()],
+    };
+    SetDIBitsToDevice(dc, 0, 0, width, height, 0, 0, 0, height, rgba.as_ptr().cast(), &info, DIB_RGB_COLORS);
+    true
 }
 
 /// Renders one rust-glass surface. Returned pixels are top-to-bottom RGBA.
