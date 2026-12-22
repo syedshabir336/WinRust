@@ -44,97 +44,129 @@ fn pane(page: usize) -> Option<Pane> {
     Some(Pane { intro, group, first, second, choices, note })
 }
 
-/// Open the corresponding native Windows Settings page. These are real OS settings
-/// pages; the macOS-style shell remains a WinRust window.
-fn windows_settings_uri(page: usize) -> Option<&'static str> {
-    Some(match page {
-        5 => "ms-settings:network-wifi",
-        6 => "ms-settings:bluetooth",
-        7 => "ms-settings:network-status",
-        8 => "ms-settings:network-vpn",
-        9 => "ms-settings:batterysaver",
-        10 => "ms-settings:notifications",
-        11 => "ms-settings:sound",
-        12 => "ms-settings:quiethours",
-        14 => "ms-settings:windowsupdate",
-        15 => "ms-settings:easeofaccess",
-        16 => "ms-settings:taskbar",
-        18 => "ms-settings:search",
-        19 => "ms-settings:privacy",
-        // Windows exposes brightness under System > Display (when the monitor supports it).
-        20 => "ms-settings:display",
-        21 => "ms-settings:personalization-background",
-        22 => "ms-settings:lockscreen",
-        23 => "ms-settings:lockscreen",
-        24 => "ms-settings:signinoptions",
-        25 => "ms-settings:otherusers",
-        26 => "ms-settings:typing",
-        27 => "ms-settings:devices-touchpad",
-        28 => "ms-settings:mousetouchpad",
-        29 => "ms-settings:emailandaccounts",
-        32 => "ms-settings:signinoptions",
-        33 => "ms-settings:printers",
-        _ => return None,
-    })
-}
-
-fn open_windows_settings(uri: &str) {
-    // All URIs above are compile-time constants, not user-provided command text.
-    let _ = std::process::Command::new("explorer.exe").arg(uri).spawn();
-}
-
-/// Show a native Windows Settings entry point instead of presenting fake toggles.
-/// Windows owns the actual device controls and applies its own permission/elevation rules.
+/// Live device controls. Values are read from Windows on every frame; a change is sent
+/// back through the matching Windows API rather than kept in the prototype flag arrays.
 pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usize; 35]) {
     let Some(p) = pane(page) else { return };
     ui.caption(p.intro);
     ui.space(10.0);
-    section(ui, "Windows system controls", |ui| {
-        ui.caption("These controls are managed by Windows. Open the matching Windows Settings page to view or change the real device and system preferences.");
-        ui.space(6.0);
-        let label = match page {
-            5 => "Open Wi-Fi settings",
-            6 => "Open Bluetooth settings",
-            7 => "Open Network settings",
-            8 => "Open VPN settings",
-            9 => "Open Battery and power settings",
-            10 => "Open Notification settings",
-            11 => "Open Sound settings",
-            12 => "Open Focus settings",
-            15 => "Open Accessibility settings",
-            20 => "Open Display and brightness settings",
-            21 => "Open Wallpaper settings",
-            26 => "Open Keyboard settings",
-            27 => "Open Touchpad settings",
-            28 => "Open Mouse settings",
-            33 => "Open Printers and scanners",
-            _ => "Open Windows Settings",
-        };
-        if let Some(uri) = windows_settings_uri(page) {
-            if ui.link(label).clicked() {
-                open_windows_settings(uri);
-            }
-        } else {
-            ui.caption("This category has no direct Windows Settings destination; it remains an informational WinRust page.");
+    match page {
+        5 => {
+            section(ui, "Wi-Fi", |ui| {
+                match crate::system_controls::wifi_radio() {
+                    Some((enabled, hardware)) => {
+                        let mut on = enabled;
+                        ui.horizontal(|ui| {
+                            ui.label("Wi-Fi");
+                            ui.add(Toggle::new(&mut on));
+                        });
+                        if on != enabled {
+                            std::thread::spawn(move || {
+                                let _ = crate::system_controls::set_radio(windows::Devices::Radios::RadioKind::WiFi, on);
+                            });
+                        }
+                        if !hardware { ui.caption("The Wi-Fi hardware switch is off."); }
+                    }
+                    None => { ui.caption("No WLAN adapter is available, or Windows WLAN AutoConfig is unavailable."); }
+                }
+                ui.space(8.0);
+                ui.label("Available networks");
+                let networks = crate::system_controls::wifi_networks();
+                if networks.is_empty() {
+                    ui.caption("No networks are currently visible. Check that Wi-Fi is enabled and location access permits network scanning.");
+                } else {
+                    for (name, signal, connected) in networks.iter().take(12) {
+                        ui.horizontal(|ui| {
+                            ui.label(if *connected { format!("✓  {name}") } else { name.clone() });
+                            ui.secondary(format!("{signal}%"));
+                        });
+                    }
+                }
+                ui.caption("Network discovery uses the Windows WLAN API. Connecting to new networks and entering passwords is not yet available in this pane.");
+            });
         }
-        if page == 20 {
-            ui.caption("Brightness controls appear here when Windows detects a supported built-in display or compatible monitor. External monitor support depends on its hardware.");
+        6 => {
+            section(ui, "Bluetooth", |ui| {
+                match crate::system_controls::radio_state(windows::Devices::Radios::RadioKind::Bluetooth) {
+                    Some(enabled) => {
+                        let mut on = enabled;
+                        ui.horizontal(|ui| {
+                            ui.label("Bluetooth");
+                            ui.add(Toggle::new(&mut on));
+                        });
+                        if on != enabled {
+                            std::thread::spawn(move || {
+                                let _ = crate::system_controls::set_radio(windows::Devices::Radios::RadioKind::Bluetooth, on);
+                            });
+                        }
+                    }
+                    None => ui.caption("No Bluetooth radio was detected."),
+                }
+                ui.caption("The switch changes the actual Windows Bluetooth radio. Device discovery and pairing are not yet exposed here.");
+            });
         }
-        if page == 5 {
-            ui.caption("Wi-Fi on/off, available networks, connection and saved network options are managed by Windows.");
+        9 => {
+            section(ui, "Battery", |ui| {
+                match crate::system_controls::battery() {
+                    Some((percent, plugged, present)) if present => {
+                        ui.heading(format!("{percent}%"));
+                        ui.caption(if plugged { "Power source: AC adapter" } else { "Power source: battery" });
+                    }
+                    Some(_) => ui.caption("Windows reports that this PC has no battery."),
+                    None => ui.caption("Windows could not read battery status."),
+                }
+            });
         }
-        if page == 6 {
-            ui.caption("Bluetooth radio state, pairing and connected devices are managed by Windows.");
+        11 => {
+            section(ui, "Sound", |ui| {
+                match crate::system_controls::volume() {
+                    Some(value) => {
+                        ui.label(format!("Output volume · {}%", (value * 100.0).round() as u32));
+                        let mut level = ((value * 4.0).round() as usize).min(4);
+                        let before = level;
+                        ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
+                        if level != before {
+                            let _ = crate::system_controls::set_volume(level as f32 / 4.0);
+                        }
+                    }
+                    None => ui.caption("No active default audio output device was found."),
+                }
+                if let Some(muted) = crate::system_controls::muted() {
+                    let mut on = muted;
+                    ui.horizontal(|ui| {
+                        ui.label("Mute output");
+                        ui.add(Toggle::new(&mut on));
+                    });
+                    if on != muted { let _ = crate::system_controls::set_muted(on); }
+                }
+                ui.caption("Volume and mute are applied to the current Windows default output device using Core Audio.");
+            });
         }
-        if page == 11 {
-            ui.caption("Master volume, output devices, input devices and per-app volume are managed by Windows.");
+        20 => {
+            section(ui, "Display brightness", |ui| {
+                match crate::system_controls::brightness() {
+                    Some((min, current, max)) if max > min => {
+                        let percent = ((current - min) * 100 / (max - min)).min(100);
+                        ui.label(format!("Brightness · {percent}%"));
+                        let mut level = ((percent + 12) / 25).min(4) as usize;
+                        let before = level;
+                        ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
+                        if level != before {
+                            let _ = crate::system_controls::set_brightness(level as u32 * 25);
+                        }
+                    }
+                    _ => ui.caption("No DDC/CI brightness control was detected. Many built-in laptop panels require the Windows WMI brightness interface, which is not yet supported here; external monitors must support DDC/CI."),
+                }
+                ui.caption("Brightness changes are sent directly to compatible physical monitors through the Windows monitor API.");
+            });
         }
-    });
-    ui.space(8.0);
-    section(ui, "About these controls", |ui| {
-        ui.caption("WinRust opens the native Windows Settings page. Changes are applied by Windows, not stored as simulated WinRust preferences.");
-        ui.caption("Some settings pages and brightness controls depend on the Windows version, hardware and device permissions.");
-    });
+        _ => {
+            section(ui, p.group, |ui| {
+                ui.caption("This category is not connected to a Windows device API yet. No simulated toggle is shown.");
+                ui.caption("The in-app control will appear when its native Windows integration is implemented.");
+            });
+        }
+    }
 }
 
 #[cfg(test)]
