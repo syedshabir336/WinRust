@@ -130,6 +130,24 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     None => ui.caption("Windows could not read battery status."),
                 }
             });
+            section(ui, "Power mode", |ui| {
+                let (plans, active) = crate::system_controls::power_plans();
+                if plans.is_empty() {
+                    ui.caption("Windows did not return any configurable power plans.");
+                } else if let Some(active) = active {
+                    let labels: Vec<&str> = plans.iter().map(String::as_str).collect();
+                    let mut selected = active.min(labels.len() - 1);
+                    ui.secondary("Active Windows power plan");
+                    if ui.add(Segmented::new(&mut selected, &labels).fit()).changed() {
+                        if !crate::system_controls::set_power_plan(selected) {
+                            ui.caption("Windows could not activate the selected power plan. Check device policy and permissions.");
+                        }
+                    }
+                    ui.caption("Changes are applied to the active Windows power scheme using PowrProf. Battery and plugged-in policies remain managed by Windows.");
+                } else {
+                    ui.caption("Windows power plans are available, but the active plan could not be identified.");
+                }
+            });
         }
         11 => {
             section(ui, "Sound", |ui| {
