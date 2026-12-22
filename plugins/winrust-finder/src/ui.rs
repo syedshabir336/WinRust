@@ -1918,9 +1918,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     let bg = CreateSolidBrush(pal().bg);
     FillRect(dc, &cr, bg);
     DeleteObject(bg);
-    let glass_active = winrust_common::style::style() == winrust_common::style::Style::Mac;
-    let glass_ready = glass_active && glass::paint(dc, cr.right.max(1) as u32, cr.bottom.max(1) as u32, scale(), winrust_common::style::style().light());
-    if !glass_ready { winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0); }
+    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());
     let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
@@ -2077,7 +2075,6 @@ unsafe fn paint_chrome(hwnd: HWND) {
     DeleteObject(bmp);
     DeleteDC(dc);
     if BUSY.get() { SetTimer(hwnd, 4, 16, None); } else { KillTimer(hwnd, 4); }
-    if glass_active { SetTimer(hwnd, 6, 33, None); } else { KillTimer(hwnd, 6); }
     EndPaint(hwnd, &ps);
 }
 
@@ -3040,7 +3037,9 @@ unsafe fn paint_nav(hwnd: HWND) {
     let bg = CreateSolidBrush(pal().bg);
     FillRect(dc, &cr, bg);
     DeleteObject(bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    let glass_active = winrust_common::style::style() == winrust_common::style::Style::Mac;
+    let glass_ready = glass_active && glass::paint(dc, cr.right.max(1) as u32, cr.bottom.max(1) as u32, scale(), winrust_common::style::style().light());
+    if !glass_ready { winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0); }
     SetBkMode(dc, TRANSPARENT as i32);
     let (f_txt, f_head, f_glyph, f_small) = (font(13, 400, ui_face()) as HFONT, font(12, 600, ui_face()) as HFONT, font(16, 400, winrust_common::style::icon_face()) as HFONT, font(11, 400, ui_face()) as HFONT);
     let of = SelectObject(dc, f_txt);
@@ -3115,6 +3114,7 @@ unsafe fn paint_nav(hwnd: HWND) {
     DeleteObject(bmp);
     DeleteDC(dc);
     if BUSY.get() { SetTimer(hwnd, 4, 16, None); } else { KillTimer(hwnd, 4); }
+    if glass_active { SetTimer(hwnd, 6, 33, None); } else { KillTimer(hwnd, 6); }
     EndPaint(hwnd, &ps);
 }
 
