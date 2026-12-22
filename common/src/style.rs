@@ -1718,4 +1718,13 @@ mod tests {
         assert!(!keep_tmp_on_replace_error(&io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION as i32)));
         assert!(!keep_tmp_on_replace_error(&io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32)));
     }
+    #[test]
+    fn macos_style_name_is_stable_and_oxid_remains_a_legacy_alias() {
+        assert_eq!(Style::Mac.name(), "macos");
+        assert_eq!(Style::Mac.title(), "macOS");
+        assert!(!Style::Mac.beta());
+        assert_eq!(Style::parse("macos"), Style::Mac);
+        assert_eq!(Style::parse("Oxid"), Style::Mac);
+    }
+
 }
