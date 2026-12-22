@@ -23,6 +23,8 @@ struct RenderJob {
 static TX: OnceLock<SyncSender<RenderJob>> = OnceLock::new();
 struct CachedFrame { width: u32, height: u32, light: bool, pixels: Vec<u8> }
 static FRAME: OnceLock<Mutex<Vec<CachedFrame>>> = OnceLock::new();
+const MAX_SURFACE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_CACHED_FRAMES: usize = 8;
 // 0 = not started, 1 = starting, 2 = ready, 3 = GPU unavailable.
 static STATE: AtomicU8 = AtomicU8::new(0);
 
@@ -69,15 +71,20 @@ pub(crate) fn warm() {
             app.light = job.light;
             host.step(&mut app, 1.0 / 60.0, &[]);
             let pixels = host.pixels();
-            if let Ok(mut frames) = FRAME.get_or_init(|| Mutex::new(Vec::new())).lock() {
-                let (width, height) = (job.width.max(1), job.height.max(1));
-                if let Some(frame) = frames.iter_mut().find(|f| f.width == width && f.height == height && f.light == job.light) {
-                    frame.pixels.clone_from(&pixels);
-                } else {
-                    // A few window sizes cover the toolbar, sidebar and recent resizes
-                    // without retaining an unbounded history of GPU frames.
-                    if frames.len() >= 8 { frames.remove(0); }
-                    frames.push(CachedFrame { width, height, light: job.light, pixels: pixels.clone() });
+            if pixels.len() <= MAX_SURFACE_BYTES {
+                if let Ok(mut frames) = FRAME.get_or_init(|| Mutex::new(Vec::new())).lock() {
+                    let (width, height) = (job.width.max(1), job.height.max(1));
+                    if let Some(frame) = frames.iter_mut().find(|f| f.width == width && f.height == height && f.light == job.light) {
+                        frame.pixels.clone_from(&pixels);
+                    } else {
+                        // Bound both frame count and aggregate bytes: high-DPI windows can
+                        // make even a small number of cached surfaces unexpectedly large.
+                        let mut cached_bytes: usize = frames.iter().map(|f| f.pixels.len()).sum();
+                        while !frames.is_empty() && (frames.len() >= MAX_CACHED_FRAMES || cached_bytes + pixels.len() > MAX_SURFACE_BYTES) {
+                            cached_bytes -= frames.remove(0).pixels.len();
+                        }
+                        frames.push(CachedFrame { width, height, light: job.light, pixels: pixels.clone() });
+                    }
                 }
             }
             let _ = job.reply.send(pixels);
@@ -89,7 +96,8 @@ pub(crate) fn warm() {
 /// Queues a surface render without waiting for the GPU. The most recent frame is
 /// published by the worker and consumed by the Win32 paint path on a later pass.
 pub(crate) fn request(width: u32, height: u32, pixels_per_point: f32, light: bool) {
-    if STATE.load(Ordering::Acquire) != 2 { return; }
+    if STATE.load(Ordering::Acquire) != 2 || width == 0 || height == 0
+        || (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4)).is_none_or(|n| n > MAX_SURFACE_BYTES) { return; }
     let (reply, _result) = sync_channel(1);
     let job = RenderJob { width, height, pixels_per_point, light, reply };
     if let Some(tx) = TX.get() { let _ = tx.try_send(job); }
@@ -104,10 +112,11 @@ fn cached_frame(width: u32, height: u32, light: bool) -> Option<Vec<u8>> {
 /// only queued here; this function never waits for the GPU.
 pub(crate) unsafe fn paint(dc: windows_sys::Win32::Graphics::Gdi::HDC, width: u32, height: u32, pixels_per_point: f32, light: bool) -> bool {
     use windows_sys::Win32::Graphics::Gdi::{SetDIBitsToDevice, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS};
-    if width == 0 || height == 0 { return false; }
+    let Some(expected_len) = (width as usize).checked_mul(height as usize).and_then(|n| n.checked_mul(4)) else { return false };
+    if width == 0 || height == 0 || width > i32::MAX as u32 || height > i32::MAX as u32 || expected_len > MAX_SURFACE_BYTES { return false; }
     request(width, height, pixels_per_point, light);
     let Some(mut rgba) = cached_frame(width, height, light) else { return false };
-    if rgba.len() < width as usize * height as usize * 4 { return false; }
+    if rgba.len() < expected_len { return false; }
     // Win32 32-bit BI_RGB DIBs are BGRA; rust-glass exposes RGBA.
     for px in rgba.chunks_exact_mut(4) { px.swap(0, 2); }
     let info = BITMAPINFO {
@@ -118,7 +127,7 @@ pub(crate) unsafe fn paint(dc: windows_sys::Win32::Graphics::Gdi::HDC, width: u3
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB,
-            biSizeImage: (width * height * 4) as u32,
+            biSizeImage: expected_len as u32,
             ..unsafe { std::mem::zeroed() }
         },
         bmiColors: [unsafe { std::mem::zeroed() }],
