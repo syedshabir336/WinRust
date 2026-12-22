@@ -57,7 +57,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     Some((enabled, hardware)) => {
                         let mut on = enabled;
                         ui.horizontal(|ui| {
-                            ui.label("Wi-Fi");
+                            ui.secondary("Wi-Fi");
                             ui.add(Toggle::new(&mut on));
                         });
                         if on != enabled {
@@ -70,7 +70,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     None => { ui.caption("No WLAN adapter is available, or Windows WLAN AutoConfig is unavailable."); }
                 }
                 ui.space(8.0);
-                ui.label("Available networks");
+                ui.secondary("Available networks");
                 let networks = crate::system_controls::wifi_networks();
                 if networks.is_empty() {
                     ui.caption("No networks are currently visible. Check that Wi-Fi is enabled and location access permits network scanning.");
@@ -121,7 +121,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             section(ui, "Sound", |ui| {
                 match crate::system_controls::volume() {
                     Some(value) => {
-                        ui.label(format!("Output volume · {}%", (value * 100.0).round() as u32));
+                        ui.secondary(format!("Output volume · {}%", (value * 100.0).round() as u32));
                         let mut level = ((value * 4.0).round() as usize).min(4);
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
@@ -134,7 +134,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 if let Some(muted) = crate::system_controls::muted() {
                     let mut on = muted;
                     ui.horizontal(|ui| {
-                        ui.label("Mute output");
+                        ui.secondary("Mute output");
                         ui.add(Toggle::new(&mut on));
                     });
                     if on != muted { let _ = crate::system_controls::set_muted(on); }
@@ -147,7 +147,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 match crate::system_controls::brightness() {
                     Some((min, current, max)) if max > min => {
                         let percent = ((current - min) * 100 / (max - min)).min(100);
-                        ui.label(format!("Brightness · {percent}%"));
+                        ui.secondary(format!("Brightness · {percent}%"));
                         let mut level = ((percent + 12) / 25).min(4) as usize;
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
