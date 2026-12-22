@@ -148,6 +148,27 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     ui.caption("Windows power plans are available, but the active plan could not be identified.");
                 }
             });
+            section(ui, "Display & sleep", |ui| {
+                for (kind, title) in [
+                    (crate::system_controls::PowerTimeout::Display, "Turn display off after"),
+                    (crate::system_controls::PowerTimeout::Sleep, "Put device to sleep after"),
+                ] {
+                    ui.secondary(title);
+                    let (labels, current) = crate::system_controls::power_timeout_choices(kind);
+                    if let Some(current) = current {
+                        let mut selected = current;
+                        let before = selected;
+                        ui.add(Segmented::new(&mut selected, &labels).fit());
+                        if selected != before && !crate::system_controls::set_power_timeout(kind, selected) {
+                            ui.caption("Windows could not save this timeout. The active power plan or device policy may restrict changes.");
+                        }
+                    } else {
+                        ui.caption("Windows could not read this setting, or it uses a custom timeout not represented here.");
+                    }
+                    ui.space(6.0);
+                }
+                ui.caption("These controls update the active Windows power plan for the current power source (AC or battery). The other power-source setting is preserved.");
+            });
         }
         11 => {
             section(ui, "Sound", |ui| {
