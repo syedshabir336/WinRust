@@ -91,6 +91,25 @@ pub fn wifi_radio() -> Option<(bool, bool)> {
     }
 }
 
+
+pub fn wifi_scan() -> bool {
+    unsafe {
+        let (mut version, mut handle) = (0u32, null_mut());
+        if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return false; }
+        let mut interfaces: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
+        if WlanEnumInterfaces(handle, null(), &mut interfaces) != ERROR_SUCCESS || interfaces.is_null() {
+            WlanCloseHandle(handle, null()); return false;
+        }
+        let list = std::slice::from_raw_parts((*interfaces).InterfaceInfo.as_ptr(), (*interfaces).dwNumberOfItems as usize);
+        let mut started = false;
+        for iface in list { started |= WlanScan(handle, &iface.InterfaceGuid, null(), null(), null()) == ERROR_SUCCESS; }
+        WlanFreeMemory(interfaces as _);
+        WlanCloseHandle(handle, null());
+        if let Ok(mut slot) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
+        started
+    }
+}
+
 pub fn wifi_networks() -> Vec<(String, u32, bool)> {
     if let Some((at, value)) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| v.clone()) {
         if at.elapsed() < Duration::from_secs(3) { return value; }
