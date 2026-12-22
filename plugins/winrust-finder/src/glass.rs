@@ -74,6 +74,9 @@ pub(crate) fn warm() {
                 if let Some(frame) = frames.iter_mut().find(|f| f.width == width && f.height == height && f.light == job.light) {
                     frame.pixels.clone_from(&pixels);
                 } else {
+                    // A few window sizes cover the toolbar, sidebar and recent resizes
+                    // without retaining an unbounded history of GPU frames.
+                    if frames.len() >= 8 { frames.remove(0); }
                     frames.push(CachedFrame { width, height, light: job.light, pixels: pixels.clone() });
                 }
             }
