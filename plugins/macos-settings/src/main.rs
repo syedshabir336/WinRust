@@ -1,10 +1,10 @@
-//! Oxid's settings: a Liquid Glass dock for WinRust. Drawn with rust-glass over the user's wallpaper.
+//! macOS's settings: a Liquid Glass dock for WinRust. Drawn with rust-glass over the user's wallpaper.
 //!
 //! Every change is written at once to %ProgramData%\WinRust (glass.txt, icon-size.txt and the accent in colors.txt);
 //! the bar re-reads those files every second and repaints, so the dock changes while the slider moves.
 //!
-//!   oxid-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
-//!   oxid-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
+//!   macos-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
+//!   macos-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
 //!                                       --page <0..2> picks the page of the settings, --tall <height> a taller window
 #![windows_subsystem = "windows"]
 
@@ -101,16 +101,16 @@ fn swatches(ui: &mut Ui, accent: &mut usize) {
     }
 }
 
-/// Oxid's ring, as RGBA.
+/// macOS's ring, as RGBA.
 fn logo() -> Option<(u32, u32, Vec<u8>)> {
-    let img = image::load_from_memory(include_bytes!("../oxid.png")).ok()?.to_rgba8();
+    let img = image::load_from_memory(include_bytes!("../macos.png")).ok()?.to_rgba8();
     Some((img.width(), img.height(), img.into_raw()))
 }
 
 /// The desktop wallpaper, scaled down, as RGBA: the glass of this window bends it.
 fn wallpaper() -> Option<(u32, u32, Vec<u8>)> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETDESKWALLPAPER, SystemParametersInfoW};
-    if std::env::var_os("OXID_PLAIN").is_some() {
+    if std::env::var_os("MACOS_PLAIN").or_else(|| std::env::var_os("OXID_PLAIN")).is_some() {
         return None; // for screenshots: the gradient instead of somebody's wallpaper
     }
     let mut buf = [0u16; 520];
@@ -332,7 +332,7 @@ impl Glass {
                 ui.image(id, vec2(54.0, 54.0), 0.0);
                 ui.space(8.0);
             }
-            ui.heading("Oxid");
+            ui.heading("macOS");
             ui.secondary(t!("Liquid Glass для WinRust", "Liquid Glass for WinRust", tw: "適用於 WinRust 的液態玻璃"));
             ui.space(14.0);
             nav_list(ui, &mut self.page, &[(Icon::Drop, t!("Оформление", "Appearance", tw: "外觀")), (Icon::Grid, t!("Док", "Dock", tw: "Dock")), (Icon::Home, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"))]);
@@ -585,7 +585,7 @@ fn main() -> Result<(), String> {
         app.page = arg("--page").map_or(0, |n| n as usize).min(2);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
-    let options = Options { title: "Oxid".into(), size, min_size: (700.0, 540.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
+    let options = Options { title: "macOS".into(), size, min_size: (700.0, 540.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
     run(options, app)
 }
 

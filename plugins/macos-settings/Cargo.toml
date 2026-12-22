@@ -1,11 +1,11 @@
 [package]
-name = "oxid-settings"
+name = "macos-settings"
 version = "0.1.0"
 edition = "2024"
-description = "Oxid's settings: a Liquid Glass dock for WinRust, drawn with rust-glass"
+description = "macOS settings: a Liquid Glass dock for WinRust, drawn with rust-glass"
 
 [[bin]]
-name = "oxid-settings"
+name = "macos-settings"
 path = "src/main.rs"
 
 [dependencies]

@@ -26,7 +26,7 @@ pub(crate) enum Item {
     DiskCleaner, // WinRust's disk cleaner
     Hardware, // the dialog for safely removing hardware
     Opacity, // the bar's opacity, stepped through without opening the settings
-    Oxid, // the macOS style's own settings program
+    MacOSSettings, // the macOS style's own settings program
     Purge, // removing Windows junk, irreversible
     CloseBar, // quit the bar, the Windows taskbar comes back
 }
@@ -42,7 +42,7 @@ use Item::*;
 
 /// The catalog in its default order: the Windows 10 items first, then what WinRust adds. The menu's dividers
 /// are entries of the order now ([`default_order`]); what stands on screen comes from [`shown`].
-pub(crate) const CATALOG: [Item; 15] = [Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, Oxid, Purge, CloseBar];
+pub(crate) const CATALOG: [Item; 15] = [Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, MacOSSettings, Purge, CloseBar];
 
 /// The key of an item in `topbar-barmenu.txt` (never changes: the file outlives versions).
 pub(crate) fn key(i: Item) -> &'static str {
@@ -59,13 +59,14 @@ pub(crate) fn key(i: Item) -> &'static str {
         DiskCleaner => "disk",
         Hardware => "hardware",
         Opacity => "opacity",
-        Oxid => "oxid",
+        MacOSSettings => "macos",
         Purge => "purge",
         CloseBar => "close",
     }
 }
 
 fn from_key(s: &str) -> Option<Item> {
+    if s == "oxid" { return Some(MacOSSettings); } // legacy key from older versions
     CATALOG.iter().copied().find(|&i| key(i) == s)
 }
 
@@ -194,7 +195,7 @@ pub(crate) fn save(entries: &[Entry]) {
 }
 
 /// The menu as the bar shows it: each shown item with whether a divider stands above its row. The items that
-/// cannot show are left out here, not rearranged, and a divider saved above one goes with it (Oxid without the
+/// cannot show are left out here, not rearranged, and a divider saved above one goes with it (MacOSSettings without the
 /// glass style, the junk row without the cleaner installed). A divider at the top of the menu, doubled, or after
 /// the last row cannot show either. Both the bar's menu and the settings' picture of it are drawn from this one
 /// list, so they cannot disagree.
@@ -294,7 +295,7 @@ mod tests {
     #[test]
     fn file_order_wins_and_minus_hides() {
         let v = of("bars\ncascade\n-close\nstacked\n");
-        assert_eq!(items(&v), vec![BarSettings, Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, Oxid, Purge]);
+        assert_eq!(items(&v), vec![BarSettings, Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, MacOSSettings, Purge]);
     }
 
     #[test]
@@ -326,12 +327,12 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_the_dividers_and_the_hidden() {
-        let v = of("-oxid\nlock\n---\nbars\n");
-        assert!(!items(&v).contains(&Oxid));
+        let v = of("-macos\nlock\n---\nbars\n");
+        assert!(!items(&v).contains(&MacOSSettings));
         let text = serialize(&v);
         assert_eq!(parse(&text), v);
         assert!(text.starts_with("lock\n---\nbars\n"));
-        assert!(text.contains("-oxid\n"));
+        assert!(text.contains("-macos\n"));
         assert_eq!(text.lines().last(), Some("-oxid"));
         // an item the file never mentions stands last, shown (a version that adds one puts it on the menu)
         let mut v = of("lock\n");
@@ -346,7 +347,7 @@ mod tests {
         assert_eq!(s[0], (Lock, false));
         assert_eq!(s[1], (BarSettings, true));
         // a divider above an item that is not on this bar goes with it, the next one keeps its own
-        let s = shown(&of("lock\n---\noxid\n---\nbars\n"), |i| i != Oxid);
+        let s = shown(&of("lock\n---\nmacos\n---\nbars\n"), |i| i != MacOSSettings);
         assert_eq!(s[0], (Lock, false));
         assert_eq!(s[1], (BarSettings, true));
         assert_eq!(s[2], (Cascade, false));

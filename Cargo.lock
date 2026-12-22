@@ -1975,7 +1975,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxid-settings"
+name = "macos-settings"
 version = "0.1.0"
 dependencies = [
  "embed-resource",

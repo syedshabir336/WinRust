@@ -47,7 +47,7 @@ fn size_step() -> i32 {
     [-4, 0, 6, -8][i18n::style::bar_size() as usize % 4]
 }
 
-/// The app icon and the dock's height in logical px: each has its own setting (Oxid settings, Dock); unset, the icon
+/// The app icon and the dock's height in logical px: each has its own setting (macOS settings, Dock); unset, the icon
 /// size setting takes the icon from 30 to 38 px and the dock is 9 px more.
 fn sizes() -> (f32, f32) {
     let g = i18n::style::glass_cfg();
@@ -410,7 +410,7 @@ pub(crate) unsafe fn app_under(bar: HWND) -> bool {
     false
 }
 
-/// The apps on the dock, written down for Oxid's settings app when they change (it lists them for the exceptions).
+/// The apps on the dock, written down for macOS settings app when they change (it lists them for the exceptions).
 unsafe fn seen_apps() {
     thread_local! { static LAST: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) }; }
     let n = BTNS.with_borrow(|b| b.len());
@@ -1146,14 +1146,14 @@ pub(crate) unsafe fn dib(wdc: HDC, w: i32, h: i32) -> (HBITMAP, *mut u32) {
     (bmp, bits as *mut u32)
 }
 
-/// A first install: opens the welcome page of Oxid's settings, once. The mark is written before the page opens, so a
+/// A first install: opens the welcome page of macOS settings, once. The mark is written before the page opens, so a
 /// bar that starts again in the meantime does not open a second one. The page runs as the user, not as the
 /// administrator the bar is: the settings it writes have to stay the user's own files.
 pub(crate) unsafe fn welcome() {
     if !crate::mac() || !i18n::style::welcome_due() {
         return;
     }
-    let Some(app) = std::env::current_exe().ok().map(|p| p.with_file_name("oxid-settings.exe")).filter(|p| p.exists()) else { return };
+    let Some(app) = std::env::current_exe().ok().map(|p| p.with_file_name("macos-settings.exe")).filter(|p| p.exists()) else { return };
     i18n::style::welcome_seen();
     i18n::launch::executable_args(&app, &["--welcome"]);
 }

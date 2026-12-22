@@ -161,7 +161,7 @@ pub(crate) fn bar_menu_label(i: crate::barmenu::Item, op: u8) -> String {
         B::DiskCleaner => t!("Чистильщик диска", "Disk Cleaner", ja: "ディスク クリーナー", pt: "Limpador de Disco", zh: "磁盘清理", es: "Limpiador de disco", de: "Datenträgerbereinigung", fr: "Nettoyage de disque", tr: "Disk Temizleyici", tw: "磁碟清理工具").to_string(),
         B::Hardware => t!("Безопасное извлечение устройств", "Safely remove hardware", ja: "ハードウェアの安全な取り外し", pt: "Remover hardware com segurança", zh: "安全删除硬件", es: "Quitar hardware de forma segura", de: "Hardware sicher entfernen", fr: "Retirer le périphérique en toute sécurité", tr: "Donanımı güvenle kaldır", tw: "安全地移除硬體").to_string(),
         B::Opacity => tf!("Прозрачность панели: {} % (сменить)", "Bar opacity: {} % (next)", ja: "バーの不透明度: {} % (次へ)", pt: "Opacidade da barra: {} % (próxima)", zh: "任务栏不透明度：{} %（切换）", tw: "工作列不透明度：{} %（切換）", op),
-        B::Oxid => t!("Настройки macOS", "macOS Settings", ja: "macOS の設定", pt: "Ajustes do macOS", zh: "macOS 设置", tw: "macOS 設定").to_string(),
+        B::MacOSSettings => t!("Настройки macOS", "macOS Settings", ja: "macOS の設定", pt: "Ajustes do macOS", zh: "macOS 设置", tw: "macOS 設定").to_string(),
         B::Purge => t!("Удалить мусор Windows (необратимо)", "Remove Windows junk (irreversible)", ja: "Windows の不要なものを削除 (元に戻せません)", pt: "Remover lixo do Windows (irreversível)", zh: "删除 Windows 垃圾文件（不可恢复）", es: "Quitar la basura de Windows (irreversible)", de: "Windows-Ballast entfernen (nicht umkehrbar)", fr: "Supprimer les éléments superflus de Windows (irréversible)", tr: "Windows kalıntılarını sil (geri alınamaz)", tw: "移除 Windows 內建應用程式（無法復原）").to_string(),
         B::CloseBar => t!("Закрыть панель", "Close the bar", ja: "バーを閉じる", pt: "Fechar a barra", zh: "关闭任务栏", es: "Cerrar la barra", de: "Leiste schließen", fr: "Fermer la barre", tr: "Çubuğu kapat", tw: "關閉工作列").to_string(),
     }
@@ -172,8 +172,8 @@ pub(crate) fn bar_menu_label(i: crate::barmenu::Item, op: u8) -> String {
 pub(crate) fn available(i: crate::barmenu::Item) -> bool {
     use crate::barmenu::Item as B;
     match i {
-        // Oxid's own settings (a program next to the bar), an item of the same menu on the macOS style
-        B::Oxid => std::env::current_exe().ok().map(|p| p.with_file_name("oxid-settings.exe")).is_some_and(|p| p.exists()) && crate::mac(),
+        // macOS settings (a program next to the bar), an item of the same menu on the macOS style
+        B::MacOSSettings => std::env::current_exe().ok().map(|p| p.with_file_name("macos-settings.exe")).is_some_and(|p| p.exists()) && crate::mac(),
         B::Purge => crate::purge_installed(),
         B::Opacity => !crate::mac(),
         _ => true,
@@ -255,8 +255,8 @@ pub fn context_menu(x: i32) {
                 i18n::style::set_bar_opacity(steps[next]);
                 crate::settings::relook(false);
             }
-            Some(B::Oxid) => {
-                let glass = std::env::current_exe().ok().map(|p| p.with_file_name("oxid-settings.exe")).filter(|p| p.exists());
+            Some(B::MacOSSettings) => {
+                let glass = std::env::current_exe().ok().map(|p| p.with_file_name("macos-settings.exe")).filter(|p| p.exists());
                 if let Some(exe) = glass.as_ref() {
                     let _ = winrust_common::launch::executable_args(exe, &[]); // as the session user when the bar runs elevated
                 }
