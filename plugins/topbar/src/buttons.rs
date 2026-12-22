@@ -458,7 +458,7 @@ pub(super) fn layout(w: i32) -> Layout {
         let bw = mac::cell();
         let apps = (w - pad, w - pad);
         let empty = (apps.0, apps.0);
-        let btn_x = (0..n).map(|i| pad + i * bw).collect();
+        let btn_x = (0..n).map(|i| if i == 0 { pad - bw } else { pad + (i - 1) * bw }).collect();
         let btn_w = (0..n).map(|_| bw).collect();
         return Layout { lead: 0, gear_x: -100_000, start_x: pad - bw, x0: a0 - bw, bw, gap: 0, power: empty, apps, sys: empty, wid: empty, clock: empty, btn_x, btn_w, edge: false };
     }
