@@ -123,7 +123,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                         SettingsRow::new("Battery level").icon(Icon::Battery, Color::GREEN).show(ui, |ui| {
                             ui.heading(&format!("{percent}%"));
                         });
-                        SettingsRow::new("Power source").icon(Icon::Link, Color::TEAL).show(ui, |ui| {
+                        SettingsRow::new("Power source").icon(Icon::BatteryCharging, Color::TEAL).show(ui, |ui| {
                             ui.secondary(if plugged { "AC adapter" } else { "Battery" });
                         });
                     }
@@ -196,7 +196,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 }
                 if let Some(muted) = crate::system_controls::muted() {
                     let mut on = muted;
-                    SettingsRow::new("Mute output").icon(Icon::Volume, Color::PURPLE).show(ui, |ui| {
+                    SettingsRow::new("Mute output").icon(Icon::VolumeX, Color::PURPLE).show(ui, |ui| {
                         ui.add(Toggle::new(&mut on));
                     });
                     if on != muted { let _ = crate::system_controls::set_muted(on); }
