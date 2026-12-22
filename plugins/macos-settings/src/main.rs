@@ -15,7 +15,7 @@ use rust_glass::prelude::*;
 use winrust_common::style::{self as st, GlassCfg};
 
 mod welcome; // the first-run page
-mod windows_settings; // native Windows Settings URI bridge
+mod settings_pages; // in-app macOS-style preference panes
 
 /// The accent colours of macOS, as `colors.txt` writes them.
 const ACCENTS: [(&str, &str, u32); 8] = [
@@ -54,6 +54,8 @@ struct Glass {
     welcome: bool,
     /// True during headless --shot rendering (avoid persisting welcome_seen).
     shot: bool,
+    page_flags: [bool; 70],
+    page_modes: [usize; 35],
 }
 
 fn hex(c: u32) -> Color {
@@ -160,6 +162,8 @@ impl Glass {
             search: String::new(),
             welcome: false,
             shot: false,
+            page_flags: [false; 70],
+            page_modes: [0; 35],
         }
     }
 
@@ -415,6 +419,8 @@ impl Glass {
         }
         let (mut tint, mut clarity, mut appearance, mut round, mut font, mut icon, mut accent) = (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent);
         let (mut search, mut fill, mut float) = (self.dock_search, self.fill, self.float);
+        let mut page_flags = self.page_flags;
+        let mut page_modes = self.page_modes;
         // the apps to offer: the ones on the dock now, and the ones already chosen
         self.frame += 1;
         if self.frame % 90 == 1 {
@@ -621,88 +627,33 @@ impl Glass {
                     });
                 }
                 _ => {
-                    // These panes intentionally remain honest placeholders until a Windows
-                    // implementation exists. Never imply Apple services are connected.
                     if page == 4 {
                         section(ui, "Apple Account", |ui| {
                             ui.heading("Sign in to your Apple Account");
                             ui.caption("Not available on WinRust. Apple Account, iCloud, Media & Purchases, Family Sharing, and Find My require Apple's services and authentication.");
                             ui.separator();
-                            SettingsRow::new("Account status").icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
-                            });
-                            SettingsRow::new("iCloud").icon(Icon::Grid, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
-                            });
-                            SettingsRow::new("Media & Purchases").icon(Icon::Photo, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
-                            });
-                            SettingsRow::new("Family Sharing").icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
-                            });
-                            SettingsRow::new("Find My").icon(Icon::Search, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
-                            });
-                        });
-                    } else if let Some(target) = windows_settings::uri(page) {
-                        section(ui, page_title, |ui| {
-                            ui.caption("This pane is connected to the native Windows Settings app. Windows owns the controls and saves changes directly; WinRust does not keep a separate, potentially stale copy.");
-                            ui.separator();
-                            SettingsRow::new("Windows settings").icon(Icon::Window, Color::TEAL).show(ui, |ui| {
-                                ui.secondary(target);
-                            });
-                            ui.space(8.0);
-                            if ui.link("Open in Windows Settings").clicked() {
-                                let _ = windows_settings::open(page);
+                            for label in ["Account status", "iCloud", "Media & Purchases", "Family Sharing", "Find My"] {
+                                SettingsRow::new(label).icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
+                                    ui.secondary("Not available");
+                                });
                             }
-                            ui.caption("The corresponding Windows page opens in a separate window. Some options depend on your Windows version, hardware, drivers, and administrator policy.");
                         });
-                    } else {
+                    } else if matches!(page, 17 | 30 | 31) {
                         section(ui, page_title, |ui| {
-                            ui.caption("Not available on WinRust. This pane depends on Apple services or hardware and is not simulated with unrelated Windows controls.");
+                            ui.caption(match page {
+                                17 => "Apple Intelligence and Siri require Apple's models, services, and supported hardware.",
+                                30 => "Wallet & Apple Pay require Apple's secure element, payment network, and account services.",
+                                _ => "Game Center requires Apple's account, matchmaking, and achievement services.",
+                            });
                             ui.separator();
                             SettingsRow::new("Availability").icon(Icon::Eye, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not available");
+                                ui.secondary("Not available on WinRust");
                             });
                         });
+                    } else {
+                        settings_pages::show(ui, page, &mut page_flags, &mut page_modes);
                     }
-                }
-            });
-        });
-        self.cfg = cfg;
-        (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent) = (tint, clarity, appearance, round, font, icon, accent);
-        (self.dock_search, self.fill, self.float) = (search, fill, float);
-        if apps != self.apps {
-            st::set_dock_apps(&apps);
-            self.apps = apps;
-        }
-
-        let area = Rect { min: vec2(main.min.x, main.max.y - preview_h), max: main.max };
-        self.preview(ctx, area);
-    }
-}
-
-/// Draws the window into a PNG without opening it: for the screenshots, and to look at a page while working on it.
-fn shot(file: &str, app: &mut Glass, (w, h): (f32, f32)) -> Result<(), String> {
-    app.shot = true;
-    let scale = 2.0;
-    let (pw, ph) = ((w * scale) as u32, (h * scale) as u32);
-    let mut host = rust_glass::headless::Headless::new(pw, ph, scale)?;
-    app.setup(&mut host.ctx);
-    host.settle(app, 3.0);
-    image::save_buffer(file, &host.pixels(), pw, ph, image::ExtendedColorType::Rgba8).map_err(|e| e.to_string())
-}
-
-fn main() -> Result<(), String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut app = Glass::load();
-    // asked for, or nobody has been here yet: the bar opens the page after a first install, this covers its failing to
-    app.welcome = args.iter().any(|a| a == "--welcome") || st::welcome_due();
-    let size = if app.welcome { welcome::WINDOW } else { (980.0, 720.0) };
-    if let Some(file) = args.iter().position(|a| a == "--shot").and_then(|i| args.get(i + 1)) {
-        // --page <n> [--tall <height>]: that page of the settings, in a window tall enough to see all of it
-        let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)?.parse::<f32>().ok());
-        app.page = arg("--page").map_or(0, |n| n as usize).min(34);
+                } = arg("--page").map_or(0, |n| n as usize).min(34);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
     let options = Options { title: "System Settings".into(), size, min_size: (820.0, 620.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
