@@ -142,26 +142,57 @@ unsafe fn open_macos_settings() {
     let _ = winrust_common::launch::executable_args(&exe, &[]);
 }
 
-// Send standard editing shortcuts to the application active before the flyout opened.
-unsafe fn send_edit_shortcut(target: HWND, key: u8) {
+// Send a shortcut to the application active before the flyout opened.
+unsafe fn send_app_key(target: HWND, key: u8, control: bool, shift: bool) {
     if target.is_null() || IsWindow(target) == 0 { return; }
     SetForegroundWindow(target);
-    keybd_event(VK_CONTROL as u8, 0, 0, 0);
+    if control { keybd_event(VK_CONTROL as u8, 0, 0, 0); }
+    if shift { keybd_event(VK_SHIFT as u8, 0, 0, 0); }
     keybd_event(key, 0, 0, 0);
     keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
-    keybd_event(VK_CONTROL as u8, 0, KEYEVENTF_KEYUP, 0);
+    if shift { keybd_event(VK_SHIFT as u8, 0, KEYEVENTF_KEYUP, 0); }
+    if control { keybd_event(VK_CONTROL as u8, 0, KEYEVENTF_KEYUP, 0); }
+}
+
+unsafe fn is_finder_window(hwnd: HWND) -> bool {
+    if hwnd.is_null() || IsWindow(hwnd) == 0 { return false; }
+    let mut class = [0u16; 128];
+    let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
+    String::from_utf16_lossy(&class[..n]) == "RustExplorer"
+}
+
+unsafe fn open_finder(path: Option<&str>) {
+    let Some(exe) = std::env::current_exe().ok().map(|p| p.with_file_name("rust-explorer.exe")).filter(|p| p.exists()) else {
+        let _ = Command::new("explorer.exe").spawn();
+        return;
+    };
+    let mut cmd = Command::new(exe);
+    if let Some(path) = path { cmd.arg(path); }
+    let _ = cmd.spawn();
 }
 
 unsafe fn show_menu(_hwnd: HWND, which: u32) {
     use fly::MItem;
     let edit_target = GetForegroundWindow();
-    let (labels, action_ids): (Vec<&str>, Vec<u32>) = match which {
-        MENU_APP => (vec!["About WinRust", "System Settings…", "", "Open File Explorer"], vec![101, 102, 0, 103]),
-        MENU_FILE => (vec!["New Explorer Window", "Open Downloads"], vec![103, 104]),
-        MENU_EDIT => (vec!["Undo", "Cut", "Copy", "Paste", "Delete", "Select All"], vec![107, 108, 109, 110, 111, 112]),
-        MENU_VIEW => (vec!["Show Desktop", "Appearance Settings…"], vec![105, 102]),
-        MENU_WINDOW => (vec!["Minimize All", "Show Desktop"], vec![106, 105]),
-        _ => (vec!["About WinRust", "System Settings…"], vec![101, 102]),
+    let finder = is_finder_window(edit_target);
+    let (labels, action_ids): (Vec<&str>, Vec<u32>) = if finder {
+        match which {
+            MENU_APP => (vec!["About Finder", "New Finder Window"], vec![101, 113]),
+            MENU_FILE => (vec!["New Tab", "New Folder", "Close Tab", "", "Open Downloads"], vec![114, 115, 116, 0, 104]),
+            MENU_EDIT => (vec!["Undo", "Redo", "", "Cut", "Copy", "Paste", "Delete", "Select All"], vec![107, 117, 108, 109, 110, 111, 112, 118]),
+            MENU_VIEW => (vec!["Refresh", "Show Hidden Files", "Toggle Thumbnail View"], vec![119, 120, 121]),
+            MENU_WINDOW => (vec!["New Finder Window", "Close Tab"], vec![113, 116]),
+            _ => (vec!["Finder Help"], vec![101]),
+        }
+    } else {
+        match which {
+            MENU_APP => (vec!["About WinRust", "System Settings…", "", "Open File Explorer"], vec![101, 102, 0, 103]),
+            MENU_FILE => (vec!["New Explorer Window", "Open Downloads"], vec![103, 104]),
+            MENU_EDIT => (vec!["Undo", "Cut", "Copy", "Paste", "Delete", "Select All"], vec![107, 108, 109, 110, 111, 112]),
+            MENU_VIEW => (vec!["Show Desktop", "Appearance Settings…"], vec![105, 102]),
+            MENU_WINDOW => (vec!["Minimize All", "Show Desktop"], vec![106, 105]),
+            _ => (vec!["About WinRust", "System Settings…"], vec![101, 102]),
+        }
     };
     let items = labels.iter().map(|label| {
         if label.is_empty() { MItem::new("").sep() } else { MItem::new(*label) }
@@ -174,16 +205,22 @@ unsafe fn show_menu(_hwnd: HWND, which: u32) {
             match id {
                 101 => { MessageBoxW(WINDOW.load(Relaxed) as HWND, wide("WinRust brings a macOS-inspired desktop experience to Windows.").as_ptr(), wide("About WinRust").as_ptr(), MB_OK | MB_ICONINFORMATION); }
                 102 => open_macos_settings(),
-                103 => { let _ = Command::new("explorer.exe").spawn(); }
-                104 => { let path = std::env::var("USERPROFILE").unwrap_or_default() + "\\Downloads"; let _ = Command::new("explorer.exe").arg(path).spawn(); }
-                105 => { winrust_common::desktop::toggle(); }
-                106 => { winrust_common::desktop::toggle(); }
-                107 => send_edit_shortcut(edit_target, b'Z'),
-                108 => send_edit_shortcut(edit_target, b'X'),
-                109 => send_edit_shortcut(edit_target, b'C'),
-                110 => send_edit_shortcut(edit_target, b'V'),
-                111 => send_edit_shortcut(edit_target, 0x2E), // Delete
-                112 => send_edit_shortcut(edit_target, b'A'),
+                103 | 113 => open_finder(None),
+                104 => { let path = std::env::var("USERPROFILE").unwrap_or_default() + "\\Downloads"; if finder { open_finder(Some(&path)); } else { let _ = Command::new("explorer.exe").arg(path).spawn(); } }
+                105 | 106 => { winrust_common::desktop::toggle(); }
+                107 => send_app_key(edit_target, b'Z', true, false),
+                108 => send_app_key(edit_target, b'X', true, false),
+                109 => send_app_key(edit_target, b'C', true, false),
+                110 => send_app_key(edit_target, b'V', true, false),
+                111 => send_app_key(edit_target, 0x2E, false, false),
+                112 | 118 => send_app_key(edit_target, b'A', true, false),
+                114 => send_app_key(edit_target, b'T', true, false),
+                115 => send_app_key(edit_target, b'N', true, true),
+                116 => send_app_key(edit_target, b'W', true, false),
+                117 => send_app_key(edit_target, b'Y', true, false),
+                119 => send_app_key(edit_target, 0x74, false, false), // F5
+                120 => send_app_key(edit_target, b'H', true, false),
+                121 => send_app_key(edit_target, b'M', true, false),
                 _ => {}
             }
         }
