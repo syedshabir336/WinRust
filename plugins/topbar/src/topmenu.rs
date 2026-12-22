@@ -81,6 +81,18 @@ unsafe fn label(dc: HDC, value: &str, x: i32, width: i32, color: COLORREF, font:
     SelectObject(dc, old);
 }
 
+unsafe fn active_app_name() -> String {
+    let foreground = GetForegroundWindow();
+    if foreground.is_null() || foreground == WINDOW.load(Relaxed) as HWND { return "WinRust".to_string(); }
+    let mut class = [0u16; 128];
+    let n = GetClassNameW(foreground, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
+    if String::from_utf16_lossy(&class[..n]) == "RustExplorer" { return "Finder".to_string(); }
+    let mut title = [0u16; 256];
+    let n = GetWindowTextW(foreground, title.as_mut_ptr(), title.len() as i32).max(0) as usize;
+    let name = String::from_utf16_lossy(&title[..n]).trim().to_string();
+    if name.is_empty() { "WinRust".to_string() } else { name.chars().take(22).collect() }
+}
+
 unsafe fn paint(hwnd: HWND) {
     let mut ps: PAINTSTRUCT = zeroed();
     let dc = BeginPaint(hwnd, &mut ps);
@@ -101,7 +113,8 @@ unsafe fn paint(hwnd: HWND) {
     let h = height();
     // A compact Apple-like application menu, with a heavier app name and generous spacing.
     label(dc, "◉", 14, 24, text_color, font);
-    label(dc, "WinRust", 42, 72, text_color, font);
+    let app_name = active_app_name();
+    label(dc, &app_name, 42, 78, text_color, font);
     label(dc, "File", 126, 40, text_color, font);
     label(dc, "Edit", 174, 40, text_color, font);
     label(dc, "View", 222, 42, text_color, font);
