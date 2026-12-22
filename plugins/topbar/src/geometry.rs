@@ -10,12 +10,12 @@ pub(super) fn rr(v: i32) -> i32 {
 
 /// The bar sits at the top of the screen (by position setting or tiling theme).
 pub(super) fn at_top() -> bool {
-    !vert() && (i18n::style::side() == i18n::style::Side::Top || (style() == Style::Tiling && !dock()))
+    !mac() && !vert() && (i18n::style::side() == i18n::style::Side::Top || (style() == Style::Tiling && !dock()))
 }
 
 /// The bar stands on the left or right edge of the screen (its "width" is bar_h(), it spans the screen height).
 pub(super) fn vert() -> bool {
-    matches!(i18n::style::side(), i18n::style::Side::Left | i18n::style::Side::Right)
+    !mac() && matches!(i18n::style::side(), i18n::style::Side::Left | i18n::style::Side::Right)
 }
 
 /// Whether the bottom-edge bar uses the floating layout: always for Dock and the macOS style, with the floating dock
@@ -31,7 +31,7 @@ pub(super) fn floating_bar() -> bool {
 
 /// The floating dock (a pill in the middle of the bottom edge); the macOS style is a dock too.
 pub(super) fn dock() -> bool {
-    floats(style(), i18n::style::side(), i18n::style::autohide(), i18n::style::floating(), opt(Opt::FloatDock) != 0)
+    mac() || floats(style(), i18n::style::side(), i18n::style::autohide(), i18n::style::floating(), opt(Opt::FloatDock) != 0)
 }
 /// The macOS style.
 pub(super) fn mac() -> bool {
@@ -39,7 +39,9 @@ pub(super) fn mac() -> bool {
 }
 /// The macOS dock: a glass shelf as wide as its icons, magnifying under the pointer.
 pub(super) fn mac_dock() -> bool {
-    mac() && dock()
+    // Selecting the macOS style must never fall back to the Windows taskbar layout
+    // because of a stale side / floating preference from another style.
+    mac()
 }
 
 /// Screen x of a side bar's current left edge, slid away by the show/hide animation.
