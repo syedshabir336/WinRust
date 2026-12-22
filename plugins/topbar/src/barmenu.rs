@@ -44,7 +44,7 @@ use Item::*;
 /// are entries of the order now ([`default_order`]); what stands on screen comes from [`shown`].
 pub(crate) const CATALOG: [Item; 15] = [Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, MacOSSettings, Purge, CloseBar];
 
-/// The key of an item in `topbar-barmenu.txt` (never changes: the file outlives versions).
+/// The key of an item in `topbar-barmenu.txt`; the former `oxid` key remains accepted.
 pub(crate) fn key(i: Item) -> &'static str {
     match i {
         Cascade => "cascade",
@@ -312,6 +312,11 @@ mod tests {
     }
 
     #[test]
+    fn the_legacy_oxid_key_still_selects_macos_settings() {
+        assert_eq!(parse("oxid\\n"), parse("macos\\n"));
+    }
+
+    #[test]
     fn dividers_stand_where_the_file_puts_them() {
         let v = of("lock\n---\nbars\n");
         assert_eq!(v[0], Entry::Item(Lock));
@@ -333,7 +338,7 @@ mod tests {
         assert_eq!(parse(&text), v);
         assert!(text.starts_with("lock\n---\nbars\n"));
         assert!(text.contains("-macos\n"));
-        assert_eq!(text.lines().last(), Some("-oxid"));
+        assert_eq!(text.lines().last(), Some("-macos"));
         // an item the file never mentions stands last, shown (a version that adds one puts it on the menu)
         let mut v = of("lock\n");
         assert_eq!(v.pop(), Some(Entry::Item(CloseBar)));
