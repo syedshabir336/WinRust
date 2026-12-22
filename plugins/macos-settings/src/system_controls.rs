@@ -291,6 +291,80 @@ pub fn set_power_plan(index: usize) -> bool {
     unsafe { windows_sys::Win32::System::Power::PowerSetActiveScheme(null_mut(), &guid) == ERROR_SUCCESS }
 }
 
+// Screen and sleep idle settings for the active Windows power scheme.
+// The currently active power source is read each time; AC and DC values remain separate.
+#[derive(Clone, Copy)]
+pub enum PowerTimeout { Display, Sleep }
+
+const DISPLAY_SUBGROUP: windows_sys::core::GUID = windows_sys::core::GUID {
+    data1: 0x7516b95f, data2: 0xf776, data3: 0x4464,
+    data4: [0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99],
+};
+const DISPLAY_IDLE: windows_sys::core::GUID = windows_sys::core::GUID {
+    data1: 0x3c0bc021, data2: 0xc8a8, data3: 0x4e07,
+    data4: [0xa9, 0x73, 0x6b, 0x14, 0xcb, 0xcb, 0x2b, 0x7e],
+};
+const SLEEP_SUBGROUP: windows_sys::core::GUID = windows_sys::core::GUID {
+    data1: 0x238c9fa8, data2: 0x0aad, data3: 0x41ed,
+    data4: [0x83, 0xf4, 0x97, 0xbe, 0x24, 0x2c, 0x8f, 0x20],
+};
+const SLEEP_IDLE: windows_sys::core::GUID = windows_sys::core::GUID {
+    data1: 0x29f6c1db, data2: 0x86da, data3: 0x48c5,
+    data4: [0x9f, 0xdb, 0xf2, 0xb6, 0x7b, 0x1f, 0x44, 0xda],
+};
+const TIMEOUT_STEPS: [u32; 7] = [60, 300, 600, 900, 1800, 3600, 0];
+
+fn power_timeout_ids(kind: PowerTimeout) -> (&'static windows_sys::core::GUID, &'static windows_sys::core::GUID) {
+    match kind {
+        PowerTimeout::Display => (&DISPLAY_SUBGROUP, &DISPLAY_IDLE),
+        PowerTimeout::Sleep => (&SLEEP_SUBGROUP, &SLEEP_IDLE),
+    }
+}
+
+fn on_battery_power() -> bool {
+    let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    unsafe { GetSystemPowerStatus(&mut status) != 0 && status.ACLineStatus == 0 }
+}
+
+/// Returns the timeout in seconds (zero means Never), for the active power source.
+pub fn power_timeout(kind: PowerTimeout) -> Option<u32> {
+    let guid = active_power_scheme()?;
+    let (subgroup, setting) = power_timeout_ids(kind);
+    let mut value = 0u32;
+    let result = unsafe {
+        if on_battery_power() {
+            windows_sys::Win32::System::Power::PowerReadDCValueIndex(null_mut(), &guid, subgroup, setting, &mut value)
+        } else {
+            windows_sys::Win32::System::Power::PowerReadACValueIndex(null_mut(), &guid, subgroup, setting, &mut value)
+        }
+    };
+    (result == ERROR_SUCCESS).then_some(value)
+}
+
+/// Writes one of the values exposed by power_timeout_choices and reapplies the active plan.
+pub fn set_power_timeout(kind: PowerTimeout, choice: usize) -> bool {
+    let Some(&seconds) = TIMEOUT_STEPS.get(choice) else { return false; };
+    let Some(guid) = active_power_scheme() else { return false; };
+    let (subgroup, setting) = power_timeout_ids(kind);
+    let result = unsafe {
+        let write = if on_battery_power() {
+            windows_sys::Win32::System::Power::PowerWriteDCValueIndex(null_mut(), &guid, subgroup, setting, seconds)
+        } else {
+            windows_sys::Win32::System::Power::PowerWriteACValueIndex(null_mut(), &guid, subgroup, setting, seconds)
+        };
+        if write != ERROR_SUCCESS { return false; }
+        windows_sys::Win32::System::Power::PowerSetActiveScheme(null_mut(), &guid)
+    };
+    result == ERROR_SUCCESS
+}
+
+/// Display labels and selected index; None means Windows has an unusual custom timeout.
+pub fn power_timeout_choices(kind: PowerTimeout) -> (Vec<&'static str>, Option<usize>) {
+    let labels = vec!["1 min", "5 min", "10 min", "15 min", "30 min", "1 hour", "Never"];
+    let selected = power_timeout(kind).and_then(|seconds| TIMEOUT_STEPS.iter().position(|&s| s == seconds));
+    (labels, selected)
+}
+
 pub fn battery() -> Option<(u8, bool, bool)> {
     let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
     (unsafe { GetSystemPowerStatus(&mut s) } != 0)
