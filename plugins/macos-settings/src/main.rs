@@ -33,7 +33,7 @@ struct Glass {
     tint: f32,
     clarity: f32,
     appearance: usize,
-    search: usize,
+    dock_search: usize,
     fill: usize,
     float: usize,
     apps: Vec<String>,
@@ -140,7 +140,7 @@ impl Glass {
             tint: cfg.tint as f32 / 100.0,
             clarity: cfg.clarity as f32 / 100.0,
             appearance: (cfg.appearance as usize).min(2),
-            search: [0, 2, 1][(cfg.search as usize).min(2)], // shown as Off, Icon, Pill
+            dock_search: [0, 2, 1][(cfg.search as usize).min(2)], // shown as Off, Icon, Pill
             fill: cfg.fill as usize,
             float: if cfg.float { 2 } else if cfg.shelf { 0 } else { 1 }, // shown as Notch, Hides, Stays
             apps: st::dock_apps(),
@@ -167,7 +167,7 @@ impl Glass {
         self.cfg.clarity = (self.clarity * 100.0).round() as u8;
         let appearance_changed = self.cfg.appearance != self.appearance as u8;
         self.cfg.appearance = self.appearance as u8;
-        self.cfg.search = [0, 2, 1][self.search.min(2)];
+        self.cfg.search = [0, 2, 1][self.dock_search.min(2)];
         self.cfg.fill = self.fill == 1;
         self.cfg.float = self.float == 2;
         self.cfg.shelf = self.float != 1;
@@ -307,7 +307,7 @@ impl App for Glass {
             None => ctx.background().gradient(screen.expand(64.0), 0.0, hex(0x2A7F8C), hex(0xD07A2C), vec2(0.5, 0.5)), // the ring's own teal and amber
         }
 
-        let before = (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.search, self.fill, self.float);
+        let before = (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.dock_search, self.fill, self.float);
         if self.welcome {
             self.welcome(ctx);
         } else {
@@ -413,7 +413,7 @@ impl Glass {
             self.font = 3;
         }
         let (mut tint, mut clarity, mut appearance, mut round, mut font, mut icon, mut accent) = (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent);
-        let (mut search, mut fill, mut float) = (self.search, self.fill, self.float);
+        let (mut search, mut fill, mut float) = (self.dock_search, self.fill, self.float);
         // the apps to offer: the ones on the dock now, and the ones already chosen
         self.frame += 1;
         if self.frame % 90 == 1 {
@@ -658,7 +658,7 @@ impl Glass {
         });
         self.cfg = cfg;
         (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent) = (tint, clarity, appearance, round, font, icon, accent);
-        (self.search, self.fill, self.float) = (search, fill, float);
+        (self.dock_search, self.fill, self.float) = (search, fill, float);
         if apps != self.apps {
             st::set_dock_apps(&apps);
             self.apps = apps;
