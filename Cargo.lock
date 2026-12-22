@@ -2449,6 +2449,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "winrust-finder"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "sevenz-rust2",
+ "windows",
+ "windows-core",
+ "windows-sys 0.61.2",
+ "winrust-common",
+ "winrust-picker",
+ "zip",
+]
+
+[[package]]
 name = "rust-glass"
 version = "0.4.0"
 dependencies = [
