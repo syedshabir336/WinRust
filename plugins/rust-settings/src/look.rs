@@ -2,7 +2,7 @@
 //! that every WinRust program reads. The bar creates most of them elevated; it lets users write them (topbar/src/shared.rs),
 //! an older bar does not, and then a change is refused with a note.
 use super::*;
-use winrust_common::style::{self as st, ALL, AUTOHIDES, ICON_SIZES, OPACITIES, PALS, SIDES};
+use winrust_common::style::{self as st, rgb, ALL, AUTOHIDES, ICON_SIZES, OPACITIES, PALS, SIDES};
 
 /// The gallery: GALLERY_COLS cards a line, each line two rows tall.
 pub(super) const GALLERY_COLS: usize = 4;
