@@ -44,29 +44,94 @@ fn pane(page: usize) -> Option<Pane> {
     Some(Pane { intro, group, first, second, choices, note })
 }
 
-/// Draw one individually-labelled pane. The prototype controls are intentionally scoped to WinRust.
-pub fn show(ui: &mut Ui, page: usize, flags: &mut [bool; 70], modes: &mut [usize; 35]) {
+/// Open the corresponding native Windows Settings page. These are real OS settings
+/// pages; the macOS-style shell remains a WinRust window.
+fn windows_settings_uri(page: usize) -> Option<&'static str> {
+    Some(match page {
+        5 => "ms-settings:network-wifi",
+        6 => "ms-settings:bluetooth",
+        7 => "ms-settings:network-status",
+        8 => "ms-settings:network-vpn",
+        9 => "ms-settings:batterysaver",
+        10 => "ms-settings:notifications",
+        11 => "ms-settings:sound",
+        12 => "ms-settings:quiethours",
+        14 => "ms-settings:windowsupdate",
+        15 => "ms-settings:easeofaccess",
+        16 => "ms-settings:taskbar",
+        18 => "ms-settings:search",
+        19 => "ms-settings:privacy",
+        // Windows exposes brightness under System > Display (when the monitor supports it).
+        20 => "ms-settings:display",
+        21 => "ms-settings:personalization-background",
+        22 => "ms-settings:lockscreen",
+        23 => "ms-settings:lockscreen",
+        24 => "ms-settings:signinoptions",
+        25 => "ms-settings:otherusers",
+        26 => "ms-settings:typing",
+        27 => "ms-settings:devices-touchpad",
+        28 => "ms-settings:mousetouchpad",
+        29 => "ms-settings:emailandaccounts",
+        32 => "ms-settings:signinoptions",
+        33 => "ms-settings:printers",
+        _ => return None,
+    })
+}
+
+fn open_windows_settings(uri: &str) {
+    // All URIs above are compile-time constants, not user-provided command text.
+    let _ = std::process::Command::new("explorer.exe").arg(uri).spawn();
+}
+
+/// Show a native Windows Settings entry point instead of presenting fake toggles.
+/// Windows owns the actual device controls and applies its own permission/elevation rules.
+pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usize; 35]) {
     let Some(p) = pane(page) else { return };
     ui.caption(p.intro);
     ui.space(10.0);
-    section(ui, p.group, |ui| {
-        ui.spacing = 4.0;
-        SettingsRow::new(p.first).icon(Icon::Check, Color::TEAL).show(ui, |ui| {
-            ui.add(Toggle::new(&mut flags[page]));
-        });
-        ui.separator();
-        SettingsRow::new(p.second).icon(Icon::Bell, Color::BLUE).show(ui, |ui| {
-            ui.add(Toggle::new(&mut flags[page + 35]));
-        });
-        ui.separator();
-        SettingsRow::new("Preferred behaviour").icon(Icon::Gear, Color::PURPLE).show(ui, |ui| {
-            ui.add(Segmented::new(&mut modes[page], &p.choices).fit());
-        });
+    section(ui, "Windows system controls", |ui| {
+        ui.caption("These controls are managed by Windows. Open the matching Windows Settings page to view or change the real device and system preferences.");
+        ui.space(6.0);
+        let label = match page {
+            5 => "Open Wi-Fi settings",
+            6 => "Open Bluetooth settings",
+            7 => "Open Network settings",
+            8 => "Open VPN settings",
+            9 => "Open Battery and power settings",
+            10 => "Open Notification settings",
+            11 => "Open Sound settings",
+            12 => "Open Focus settings",
+            15 => "Open Accessibility settings",
+            20 => "Open Display and brightness settings",
+            21 => "Open Wallpaper settings",
+            26 => "Open Keyboard settings",
+            27 => "Open Touchpad settings",
+            28 => "Open Mouse settings",
+            33 => "Open Printers and scanners",
+            _ => "Open Windows Settings",
+        };
+        if ui.link(label).clicked() {
+            if let Some(uri) = windows_settings_uri(page) {
+                open_windows_settings(uri);
+            }
+        }
+        if page == 20 {
+            ui.caption("Brightness controls appear here when Windows detects a supported built-in display or compatible monitor. External monitor support depends on its hardware.");
+        }
+        if page == 5 {
+            ui.caption("Wi-Fi on/off, available networks, connection and saved network options are managed by Windows.");
+        }
+        if page == 6 {
+            ui.caption("Bluetooth radio state, pairing and connected devices are managed by Windows.");
+        }
+        if page == 11 {
+            ui.caption("Master volume, output devices, input devices and per-app volume are managed by Windows.");
+        }
     });
     ui.space(8.0);
     section(ui, "About these controls", |ui| {
-        ui.caption(p.note);
-        ui.caption("This is an in-app macOS-style settings surface. It does not launch Windows Settings or claim to change operating-system services.");
+        ui.caption("WinRust opens the native Windows Settings page. Changes are applied by Windows, not stored as simulated WinRust preferences.");
+        ui.caption("Some settings pages and brightness controls depend on the Windows version, hardware and device permissions.");
     });
 }
 
