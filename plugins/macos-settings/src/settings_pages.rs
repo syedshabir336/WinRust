@@ -70,7 +70,12 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     None => { ui.caption("No WLAN adapter is available, or Windows WLAN AutoConfig is unavailable."); }
                 }
                 ui.space(8.0);
-                ui.secondary("Available networks");
+                ui.horizontal(|ui| {
+                    ui.secondary("Available networks");
+                    if ui.link("Scan").clicked() {
+                        let _ = crate::system_controls::wifi_scan();
+                    }
+                });
                 let networks = crate::system_controls::wifi_networks();
                 if networks.is_empty() {
                     ui.caption("No networks are currently visible. Check that Wi-Fi is enabled and location access permits network scanning.");
