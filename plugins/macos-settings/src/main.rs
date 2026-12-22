@@ -5,7 +5,7 @@
 //!
 //!   macos-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
 //!   macos-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
-//!                                       --page <0..3> picks the page of the settings, --tall <height> a taller window
+//!                                       --page <0..34> picks the page of the settings, --tall <height> a taller window
 #![windows_subsystem = "windows"]
 
 #[macro_use]
