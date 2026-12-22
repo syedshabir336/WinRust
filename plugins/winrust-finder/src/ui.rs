@@ -1904,6 +1904,28 @@ pub(crate) unsafe fn glow(dc: HDC, key: i32, r: RECT, base: u32, to: u32, rad: i
     if t > 0.01 || p > 0.0 { fill(dc, r, mix(mix(base, to, t), pal().accent, 0.45 * p), rad); }
 }
 
+
+/// Draw a rust-glass/Lucide vector icon into the GDI chrome. Coverage is composited
+/// against the button surface so antialiased edges stay clean in both themes.
+unsafe fn lucide(dc: HDC, icon: rust_glass::Icon, bounds: RECT, ink: u32, surface: u32) {
+    let side = (bounds.right - bounds.left).min(bounds.bottom - bounds.top).max(1) as u32;
+    let (mask, width, height) = icon.rasterize(side);
+    let pixels: Vec<u32> = mask.into_iter().map(|coverage| {
+        let c = mix(surface, ink, coverage as f32 / 255.0);
+        ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)
+    }).collect();
+    let mut info: BITMAPINFO = std::mem::zeroed();
+    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = width as i32;
+    info.bmiHeader.biHeight = -(height as i32);
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    let x = bounds.left + ((bounds.right - bounds.left) - side as i32) / 2;
+    let y = bounds.top + ((bounds.bottom - bounds.top) - side as i32) / 2;
+    SetDIBitsToDevice(dc, x, y, width, height, 0, 0, 0, height, pixels.as_ptr().cast(), &info, DIB_RGB_COLORS);
+}
+
 unsafe fn paint_chrome(hwnd: HWND) {
     let mut ps: PAINTSTRUCT = std::mem::zeroed();
     let wdc = BeginPaint(hwnd, &mut ps);
@@ -1946,7 +1968,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
             let c = l.close[i];
             glow(dc, CLOSE + i as i32, c, mix(pal().bg, pal().active, ta), pal().hover, sc(6), hot == CLOSE + i as i32);
             SelectObject(dc, f_small);
-            text(dc, "\u{E711}", c, mix(pal().dim, pal().text, if hot == CLOSE + i as i32 { 1.0 } else { 0.4 }), DT_CENTER);
+            lucide(dc, rust_glass::Icon::Close, c, mix(pal().dim, pal().text, if hot == CLOSE + i as i32 { 1.0 } else { 0.4 }), pal().bg);
         }
     }
     // where a dragged tab would land: the halo in that gap (also while a tab from another explorer is over this window),
@@ -1976,30 +1998,31 @@ unsafe fn paint_chrome(hwnd: HWND) {
     }
     glow(dc, PLUS, l.plus, pal().bg, pal().hover, sc(6), hot == PLUS);
     SelectObject(dc, f_small);
-    text(dc, "\u{E710}", l.plus, pal().dim, DT_CENTER);
+    lucide(dc, rust_glass::Icon::Plus, l.plus, pal().dim, pal().bg);
 
     // toolbar buttons
     SelectObject(dc, f_glyph);
-    for (k, r, g, enabled) in [(BACK, l.back, "\u{E72B}", can_back), (FWD, l.fwd, "\u{E72A}", can_fwd), (UP, l.up, "\u{E74A}", true), (RELOAD, l.reload, "\u{E72C}", true), (SEARCH, l.search, "\u{E721}", true), (VIEW, l.view, if thumbs { "\u{E80A}" } else { "\u{E8FD}" }, true), (MORE, l.more, "\u{E712}", true)] {
-        if enabled { glow(dc, k, r, if mac { mix(pal().bg, pal().text, 0.035) } else { pal().bg }, pal().hover, if mac { sc(10) } else { sc(8) }, hot == k); }
-        text(dc, g, r, if enabled { pal().text } else { off() }, DT_CENTER);
+    for (k, r, glyph, enabled) in [(BACK, l.back, rust_glass::Icon::ChevronLeft, can_back), (FWD, l.fwd, rust_glass::Icon::ChevronRight, can_fwd), (UP, l.up, rust_glass::Icon::ArrowUp, true), (RELOAD, l.reload, rust_glass::Icon::RefreshCw, true), (SEARCH, l.search, rust_glass::Icon::Search, true), (VIEW, l.view, if thumbs { rust_glass::Icon::Grid } else { rust_glass::Icon::List }, true), (MORE, l.more, rust_glass::Icon::Ellipsis, true)] {
+        let surface = if mac { mix(pal().bg, pal().text, 0.035) } else { pal().bg };
+        if enabled { glow(dc, k, r, surface, pal().hover, if mac { sc(10) } else { sc(8) }, hot == k); }
+        lucide(dc, glyph, r, if enabled { pal().text } else { off() }, if hot == k { pal().hover } else { surface });
     }
     // the details pane toggle: lit while the pane is shown
     let side_on = crate::details::enabled();
     let side_base = if side_on { mix(pal().bg, pal().accent, 0.16) } else { pal().bg };
     if side_on { fill(dc, l.side, side_base, sc(8)); }
     glow(dc, SIDE, l.side, side_base, pal().hover, sc(8), hot == SIDE);
-    text(dc, "\u{E946}", l.side, if side_on { pal().accent } else { pal().text }, DT_CENTER);
+    lucide(dc, rust_glass::Icon::PanelRight, l.side, if side_on { pal().accent } else { pal().text }, if hot == SIDE { pal().hover } else { side_base });
 
     // New button with its drop-down chevron
     if l.new.right > l.new.left {
         glow(dc, NEW, l.new, pal().bg, pal().hover, sc(8), hot == NEW);
         SelectObject(dc, f_glyph);
-        text(dc, "\u{E710}", rc(l.new.left + sc(10), l.new.top, l.new.left + sc(26), l.new.bottom), pal().text, DT_CENTER);
+        lucide(dc, rust_glass::Icon::Plus, rc(l.new.left + sc(10), l.new.top, l.new.left + sc(26), l.new.bottom), pal().text, pal().bg);
         SelectObject(dc, f_txt);
         text(dc, new_label(), rc(l.new.left + sc(30), l.new.top, l.new.right - sc(20), l.new.bottom), pal().text, DT_LEFT);
         SelectObject(dc, f_small);
-        text(dc, "\u{E70D}", rc(l.new.right - sc(20), l.new.top, l.new.right - sc(6), l.new.bottom), pal().dim, DT_CENTER);
+        lucide(dc, rust_glass::Icon::ChevronDown, rc(l.new.right - sc(20), l.new.top, l.new.right - sc(6), l.new.bottom), pal().dim, pal().bg);
         SelectObject(dc, f_glyph);
     }
 
@@ -2015,7 +2038,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), if mac { mix(pill(), pal().bg, 0.25) } else { pill() }, if mac { sc(11) } else { sc(17) });
     SelectObject(dc, f_glyph);
     let searching = SEARCHING.with_borrow(|s| s.clone());
-    text(dc, if searching.is_some() || asking() { "\u{E721}" } else { "\u{E838}" }, rc(l.pill.left + sc(10), l.pill.top, l.pill.left + sc(38), l.pill.bottom), mix(pal().dim, pal().accent, f), DT_CENTER);
+    lucide(dc, if searching.is_some() || asking() { rust_glass::Icon::Search } else { rust_glass::Icon::Folder }, rc(l.pill.left + sc(10), l.pill.top, l.pill.left + sc(38), l.pill.bottom), mix(pal().dim, pal().accent, f), pill());
     let sr = if let Some((chip_label, chip_w)) = scope_chip_metrics(hwnd, &dir) {
         let sr = rc((l.pill.right - sc(6) - chip_w).max(l.pill.left + sc(44)), l.pill.top + sc(5), l.pill.right - sc(6), l.pill.bottom - sc(5));
         SCOPE_RECT.set(sr);
@@ -2061,7 +2084,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
                 x = r.right;
                 if i < last {
                     SelectObject(dc, f_small);
-                    text(dc, "\u{E76C}", rc(x, t, x + chev, b), mix(pal().dim, pill(), 0.3), DT_CENTER);
+                    lucide(dc, rust_glass::Icon::ChevronRight, rc(x, t, x + chev, b), mix(pal().dim, pill(), 0.3), pill());
                     x += chev;
                 }
             }
