@@ -3057,7 +3057,7 @@ unsafe fn paint_nav(hwnd: HWND) {
                 let drop = pin_hot && i == 0; // the Quick access heading is the drop target for pinning
                 if drop { fill(dc, rc(sc(8), y, cr.right - sc(8), y + sc(NAV_HEAD)), pal().hover, sc(8)); }
                 SelectObject(dc, f_head);
-                let heading = if mac { it.title.clone() } else { it.title.to_uppercase() };
+                let heading = if mac { match it.title.to_ascii_lowercase().as_str() { "quick access" => "Favorites".to_string(), "this pc" => "Locations".to_string(), _ => it.title.clone() } } else { it.title.to_uppercase() };
                 text(dc, &heading, rc(sc(18), y + sc(6), cr.right - sc(8), y + sc(NAV_HEAD)), if drop { pal().accent } else { pal().dim }, DT_LEFT);
                 y += sc(NAV_HEAD);
                 continue;
