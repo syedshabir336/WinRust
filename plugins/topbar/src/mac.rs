@@ -1003,10 +1003,10 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             wash(dc, tile(x, l.bw), if act { 0.13 } else { 0.0 } + lit(k, hot == k), sc(9));
             // The hovered icon grows, with a softer lift for its immediate neighbours. Keep the
             // magnification inside each fixed hit-test cell: clicks and drag targets therefore stay put.
-            let proximity = hv(10_000 + k, hot != NONE && (hot - k).abs() <= 1);
-            let gain = if hot == k { 0.28 } else { 0.12 };
+            let near = hot != NONE && (hot - k).abs() <= 1;
+            let proximity = hv(10_000 + k, near);
             let base = app_rest * (0.7 + 0.3 * appear(key));
-            let s = (base * (1.0 + gain * proximity)).min((l.bw - sc(4)).max(sc(8)) as f32).round();
+            let s = app_icon::dock_magnified(base, l.bw, hot == k, near, proximity);
             let lift = hop(key, !b.wins.is_empty(), att) * sc(4) as f32;
             let ic = match b.pin {
                 Some(p) => PINS.with_borrow(|pins| pins.get(p).map_or(null_mut(), |p| p.icon)),
