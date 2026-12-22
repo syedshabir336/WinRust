@@ -144,7 +144,7 @@ unsafe fn paint(hwnd: HWND) {
     } else {
         "▰".to_string()
     };
-    let battery_color = if battery >= 0 && battery <= 15 { BAD } else { text_color };
+    let battery_color = if (0..=15).contains(&battery) { BAD } else { text_color };
     label(dc, &battery_label, right - 318, 68, battery_color, font);
     DeleteObject(font);
     EndPaint(hwnd, &ps);
