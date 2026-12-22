@@ -607,9 +607,16 @@ pub(super) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
                 0x49 if !paths.is_empty() => { properties_many(h, &paths); return true; } // Command+I: Get Info
                 0x26 => { if let Some(parent) = up_target(&dir) { load(h, parent); } return true; } // Command+Up: enclosing folder
                 0x28 if !paths.is_empty() => { for p in &paths { unsafe { activate(h, p.clone(), p.is_dir()) }; } return true; } // Command+Down: open
+                0x52 => { reload(h); return true; } // Command+R: refresh
+                0x48 => { unsafe { ShowWindow(h, SW_HIDE); } return true; } // Command+H: hide window
                 _ => {}
             }
         }
+        if mods == (MOD_CONTROL | winrust_common::shortcuts::MOD_SHIFT) && vk == 0xBE {
+            SHOW_HIDDEN.fetch_xor(true, Relaxed);
+            reload(h);
+            return true;
+        } // Command+Shift+period: show or hide hidden files
     }
     // Enter / Space / Left / Right on a date heading folds or unfolds its group
     let focus_hdr = ST.with_borrow(|st| {
