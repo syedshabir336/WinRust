@@ -544,8 +544,6 @@ pub(super) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
     let (sl, gear) = (i18n::style::start_left(), opt(Opt::NoGear) == 0);
     if mac_dock() {
         let n = primary_n() as i32;
-        let (sx, sw, _) = mac::search();
-        let (tx, tw) = mac::taskview();
         let a0 = mac::apps_x0();
         let apps_end = a0 + (n - 1) * l.bw;
         if n > 1 && l.bw > 0 && x >= a0 && x < apps_end {
