@@ -9,6 +9,7 @@ use windows::Win32::{
 use windows::core::Interface;
 use windows_sys::Win32::{
     Foundation::*,
+    Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR},
     NetworkManagement::WiFi::*,
     System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
 };
@@ -114,6 +115,53 @@ fn endpoint() -> Option<IAudioEndpointVolume> {
     }
 }
 
+/// Connects to an already-saved WLAN profile matching the visible SSID.
+pub fn wifi_connect_saved(ssid: &str) -> bool {
+    unsafe {
+        let (mut version, mut handle) = (0u32, null_mut());
+        if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return false; }
+        let mut interfaces: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
+        if WlanEnumInterfaces(handle, null(), &mut interfaces) != ERROR_SUCCESS || interfaces.is_null() {
+            WlanCloseHandle(handle, null()); return false;
+        }
+        let list = std::slice::from_raw_parts((*interfaces).InterfaceInfo.as_ptr(), (*interfaces).dwNumberOfItems as usize);
+        let mut connected = false;
+        'adapters: for iface in list {
+            let mut available: *mut WLAN_AVAILABLE_NETWORK_LIST = null_mut();
+            if WlanGetAvailableNetworkList(handle, &iface.InterfaceGuid, 0, null(), &mut available) != ERROR_SUCCESS || available.is_null() { continue; }
+            let items = std::slice::from_raw_parts((*available).Network.as_ptr(), (*available).dwNumberOfItems as usize);
+            for item in items {
+                let n = (item.dot11Ssid.uSSIDLength as usize).min(32);
+                if String::from_utf8_lossy(&item.dot11Ssid.ucSSID[..n]) != ssid || item.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE == 0 { continue; }
+                let end = item.strProfileName.iter().position(|&v| v == 0).unwrap_or(item.strProfileName.len());
+                let profile: Vec<u16> = item.strProfileName[..end].iter().copied().chain([0]).collect();
+                let params = WLAN_CONNECTION_PARAMETERS {
+                    wlanConnectionMode: wlan_connection_mode_profile, strProfile: profile.as_ptr(),
+                    pDot11Ssid: null_mut(), pDesiredBssidList: null_mut(),
+                    dot11BssType: dot11_BSS_type_infrastructure, dwFlags: 0,
+                };
+                connected = WlanConnect(handle, &iface.InterfaceGuid, &params, null()) == ERROR_SUCCESS;
+                break 'adapters;
+            }
+            WlanFreeMemory(available as _);
+        }
+        WlanFreeMemory(interfaces as _); WlanCloseHandle(handle, null()); connected
+    }
+}
+
+pub fn wifi_disconnect() -> bool {
+    unsafe {
+        let (mut version, mut handle) = (0u32, null_mut());
+        if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return false; }
+        let mut interfaces: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
+        if WlanEnumInterfaces(handle, null(), &mut interfaces) != ERROR_SUCCESS || interfaces.is_null() { WlanCloseHandle(handle, null()); return false; }
+        let list = std::slice::from_raw_parts((*interfaces).InterfaceInfo.as_ptr(), (*interfaces).dwNumberOfItems as usize);
+        let mut done = false;
+        for iface in list { done |= WlanDisconnect(handle, &iface.InterfaceGuid, null()) == ERROR_SUCCESS; }
+        WlanFreeMemory(interfaces as _); WlanCloseHandle(handle, null()); done
+    }
+}
+
 pub fn volume() -> Option<f32> {
     unsafe { endpoint()?.GetMasterVolumeLevelScalar().ok() }
 }
@@ -154,7 +202,7 @@ impl Drop for BrightnessMonitors {
     fn drop(&mut self) { for m in &self.0 { unsafe { DestroyPhysicalMonitor(m.handle); } } }
 }
 
-unsafe extern "system" fn collect_monitor(monitor: isize, _: isize, _: *mut RECT, data: isize) -> i32 {
+unsafe extern "system" fn collect_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
     let out = &mut *(data as *mut Vec<PhysicalMonitor>);
     let mut count = 0u32;
     if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count) == 0 || count == 0 || count > 16 { return 1; }
@@ -165,7 +213,7 @@ unsafe extern "system" fn collect_monitor(monitor: isize, _: isize, _: *mut RECT
 
 fn physical_monitors() -> BrightnessMonitors {
     let mut out = Vec::new();
-    unsafe { windows_sys::Win32::Graphics::Gdi::EnumDisplayMonitors(null_mut(), null(), Some(collect_monitor), &mut out as *mut _ as isize); }
+    unsafe { EnumDisplayMonitors(null_mut(), null(), Some(collect_monitor), &mut out as *mut _ as LPARAM); }
     BrightnessMonitors(out)
 }
 
