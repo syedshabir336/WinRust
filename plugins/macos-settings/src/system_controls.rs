@@ -187,14 +187,14 @@ pub fn battery() -> Option<(u8, bool, bool)> {
 // DDC/CI brightness control for external monitors. Built-in laptop panels often do not expose DDC/CI;
 // those devices need the Windows WMI brightness interface and are reported as unsupported here.
 #[repr(C)]
-struct PhysicalMonitor { handle: isize, description: [u16; 128] }
+struct PhysicalMonitor { handle: HANDLE, description: [u16; 128] }
 #[link(name = "Dxva2")]
 unsafe extern "system" {
     fn GetNumberOfPhysicalMonitorsFromHMONITOR(monitor: isize, count: *mut u32) -> i32;
     fn GetPhysicalMonitorsFromHMONITOR(monitor: isize, count: u32, out: *mut PhysicalMonitor) -> i32;
-    fn GetMonitorBrightness(monitor: isize, min: *mut u32, current: *mut u32, max: *mut u32) -> i32;
-    fn SetMonitorBrightness(monitor: isize, value: u32) -> i32;
-    fn DestroyPhysicalMonitor(monitor: isize) -> i32;
+    fn GetMonitorBrightness(monitor: HANDLE, min: *mut u32, current: *mut u32, max: *mut u32) -> i32;
+    fn SetMonitorBrightness(monitor: HANDLE, value: u32) -> i32;
+    fn DestroyPhysicalMonitor(monitor: HANDLE) -> i32;
 }
 
 struct BrightnessMonitors(Vec<PhysicalMonitor>);
