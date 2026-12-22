@@ -120,15 +120,28 @@ unsafe fn paint(hwnd: HWND) {
     label(dc, "View", 222, 42, text_color, font);
     label(dc, "Window", 272, 64, text_color, font);
     label(dc, "Help", 344, 44, text_color, font);
-    // Right-side status cluster: date/time and compact connectivity/power glyphs.
+    // macOS 26-inspired menu extras: separate Wi-Fi and battery indicators plus Control Center.
     let mut st: SYSTEMTIME = zeroed();
     GetLocalTime(&mut st);
     let clock = format!("{:02}:{:02}", st.wHour, st.wMinute);
     let date = format!("{:02}/{:02}/{:04}", st.wDay, st.wMonth, st.wYear);
     let right = r.right;
-    label(dc, &clock, right - 64, 50, text_color, font);
-    label(dc, &date, right - 148, 76, dim, font);
-    label(dc, "⌁  ◖", right - 202, 48, text_color, font);
+    let cc_left = right - 62;
+    let cc_rect = RECT { left: cc_left, top: 4, right: right - 8, bottom: h - 4 };
+    let cc_brush = CreateSolidBrush(mix(p.accent, p.bg, 0.78));
+    let cc_region = CreateRoundRectRgn(cc_rect.left, cc_rect.top, cc_rect.right, cc_rect.bottom, 12, 12);
+    FillRgn(dc, cc_region, cc_brush);
+    DeleteObject(cc_region);
+    DeleteObject(cc_brush);
+    // Three grouped slider marks are the Control Center affordance.
+    label(dc, "☷", cc_left + 7, 42, text_color, font);
+    label(dc, &clock, right - 126, 48, text_color, font);
+    label(dc, &date, right - 210, 76, dim, font);
+    net_icon(dc, right - 238, h / 2, icon_sc(15), font);
+    let battery = BAT.get();
+    let battery_label = if battery >= 0 { format!("▰ {}%", battery) } else { "▰".to_string() };
+    let battery_color = if battery >= 0 && battery <= 15 { BAD } else { text_color };
+    label(dc, &battery_label, right - 318, 68, battery_color, font);
     DeleteObject(font);
     EndPaint(hwnd, &ps);
     let _ = h;
@@ -234,8 +247,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_TIMER => { sync(hwnd); InvalidateRect(hwnd, null(), 0); 0 }
         WM_LBUTTONUP => {
             let x = (lp & 0xFFFF) as i16 as i32;
-            let which = if x < 116 { MENU_APP } else if x < 166 { MENU_FILE } else if x < 214 { MENU_EDIT } else if x < 264 { MENU_VIEW } else if x < 336 { MENU_WINDOW } else if x < 400 { MENU_HELP } else { 0 };
-            if which != 0 { show_menu(hwnd, which); }
+            let mut r: RECT = zeroed();
+            GetClientRect(hwnd, &mut r);
+            if x >= r.right - 66 {
+                fly::toggle(fly::Kind::Quick); // macOS 26-style Control Center
+            } else if x >= r.right - 260 && x < r.right - 220 {
+                fly::toggle(fly::Kind::Wifi);
+            } else if x >= r.right - 326 && x < r.right - 260 {
+                fly::toggle(fly::Kind::Quick); // battery and power controls
+            } else {
+                let which = if x < 116 { MENU_APP } else if x < 166 { MENU_FILE } else if x < 214 { MENU_EDIT } else if x < 264 { MENU_VIEW } else if x < 336 { MENU_WINDOW } else if x < 400 { MENU_HELP } else { 0 };
+                if which != 0 { show_menu(hwnd, which); }
+            }
             0
         }
         WM_DPICHANGED => { sync(hwnd); InvalidateRect(hwnd, null(), 0); 0 }
