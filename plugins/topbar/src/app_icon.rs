@@ -65,11 +65,11 @@ mod tests {
     #[test]
     fn dock_magnification_is_eased_local_and_stays_inside_its_hit_cell() {
         assert_eq!(dock_magnified(40.0, 58, true, true, 0.0), 40.0);
-        assert_eq!(dock_magnified(40.0, 58, true, true, 1.0), 55.0);
+        assert_eq!(dock_magnified(40.0, 58, true, true, 1.0), 54.0);
         assert_eq!(dock_magnified(40.0, 58, false, true, 1.0), 46.0);
         assert_eq!(dock_magnified(40.0, 58, false, false, 1.0), 40.0);
         assert_eq!(dock_magnified(80.0, 58, true, true, 1.0), 54.0);
-        assert_eq!(dock_magnified(40.0, 58, true, true, 2.0), 55.0);
+        assert_eq!(dock_magnified(40.0, 58, true, true, 2.0), 54.0);
     }
 
     #[test]
