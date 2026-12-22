@@ -1,7 +1,7 @@
 // The macOS style: one slim bar of Liquid Glass (liquid.rs) as wide as what is on it. Left to right: Start, a search
 // pill, the apps (a soft tile behind the one in front, a short line under each running one), the tray and status
-// icons, and the time and date on one line. No rim, no shadow, nothing that moves under the pointer: hovering only
-// lights a tile, so a frame is cheap. App icons are scaled smoothly from hi-res sources by GDI+.
+// icons, and the time and date on one line. No rim or shadow; hovering gently magnifies app icons.
+// App icons are scaled smoothly from hi-res sources by GDI+.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
     ColorAdjustTypeDefault, ColorMatrix, ColorMatrixFlagsDefault, GdipAddPathArc, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreateImageAttributes, GdipCreatePath, GdipDeletePath, GdipDisposeImage,
