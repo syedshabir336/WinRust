@@ -36,6 +36,7 @@ mod menu; // the folder's own menu, painted in our colours
 mod preview; // the picture next to the pointer over pictures and videos
 mod power; // the desktop's Alt+F4: shut down, restart, sleep, sign out
 mod ui; // the look: palette, painted tabs / toolbar / address pill / status line, dark theme
+mod glass; // rust-glass GPU renderer, hosted headlessly alongside the Win32 shell
 mod pins;
 mod explorer_pins; // Windows Explorer's pinned Quick access folders, imported on first run (#1109)
 mod recycle; // winrust-finder --bin: the Recycle Bin window (restore, delete, empty) without Explorer
@@ -816,6 +817,7 @@ fn main() {
         ui::dark_mode();
         InitCommonControlsEx(&INITCOMMONCONTROLSEX { dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32, dwICC: ICC_LISTVIEW_CLASSES });
         if bin { sh::init(); return recycle::run(); } // OLE: for dragging out
+        if !desktop { glass::warm(); } // prepare the native renderer off the UI thread
         let inst = GetModuleHandleW(ptr::null());
         let cls = w("WinRustFinder");
         if desktop {
