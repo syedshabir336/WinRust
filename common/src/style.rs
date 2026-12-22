@@ -171,7 +171,7 @@ impl Style {
             Style::Win7 => "win7",
             Style::Win11Light => "win11-light",
             Style::Win11Dark => "win11-dark",
-            Style::Mac => "oxid",
+            Style::Mac => "macos",
         }
     }
     /// The name the user sees.
@@ -187,13 +187,13 @@ impl Style {
             Style::Win7 => "Windows 7",
             Style::Win11Light => crate::t!("Windows 11 (светлая)", "Windows 11 Light", ja: "Windows 11 ライト", pt: "Windows 11 claro", zh: "Windows 11 浅色", tw: "Windows 11 淺色"),
             Style::Win11Dark => crate::t!("Windows 11 (тёмная)", "Windows 11 Dark", ja: "Windows 11 ダーク", pt: "Windows 11 escuro", zh: "Windows 11 深色", tw: "Windows 11 深色"),
-            Style::Mac => "Oxid",
+            Style::Mac => "macOS",
         }
     }
     /// Unknown or empty text (no file yet, a hand edit) is the normal style.
     pub fn parse(s: &str) -> Style {
-        if s.trim().eq_ignore_ascii_case("macos") {
-            return Style::Mac; // what Oxid was called before it had a name
+        if ["macos", "oxid"].iter().any(|name| s.trim().eq_ignore_ascii_case(name)) {
+            return Style::Mac; // keep the earlier Oxid name readable in saved themes
         }
         ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Normal)
     }
@@ -204,7 +204,7 @@ impl Style {
     }
     /// Still unfinished: the menu marks it with a red BETA.
     pub fn beta(self) -> bool {
-        matches!(self, Style::Win98 | Style::Win7 | Style::Mac)
+        matches!(self, Style::Win98 | Style::Win7)
     }
     /// Frosted glass: the bar and its panels blur what is behind them (DWM acrylic), drawn on black that DWM keys out.
     pub fn glass(self) -> bool {
@@ -880,7 +880,7 @@ pub fn glass_cfg() -> GlassCfg {
     GLASS.get(|t| parse_glass(t.unwrap_or_default()))
 }
 
-/// Writes Oxid's `glass.txt` and refreshes the in-process cache.
+/// Writes the macOS look's `glass.txt` and refreshes the in-process cache.
 pub fn save_glass(cfg: &GlassCfg) -> io::Result<()> {
     write_file("glass.txt", &glass_text(cfg))?;
     GLASS.store(*cfg);
