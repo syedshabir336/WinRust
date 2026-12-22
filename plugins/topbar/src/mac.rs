@@ -144,7 +144,10 @@ pub(crate) fn bar_height() -> i32 {
 
 /// One app's cell.
 pub(crate) fn cell() -> i32 {
-    icon_rest().round() as i32 + sc(18)
+    let natural = icon_rest().round() as i32 + sc(18);
+    let app_count = primary_n().saturating_sub(1) as i32; // first primary button is the hidden Start slot
+    let available = crate::barmon::width() - 2 * pad();
+    fit::dock_cell(app_count, available, natural, sc(48))
 }
 
 /// The size app icons are loaded at.
