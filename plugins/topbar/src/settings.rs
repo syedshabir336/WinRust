@@ -2029,7 +2029,7 @@ unsafe fn paint(h: HWND) {
 /// shows it — the flyout's own panel, row heights, dividers, colours and words — with the edit chips on every
 /// row, so the user edits what they are looking at. ✕ takes the row out, ↑↓ walk it past its neighbours, ─ puts
 /// a divider over the row or takes it back (the chip is lit while one stands). A row the bar cannot show right
-/// now (Oxid without the glass style, the junk row without the cleaner installed) stands dimmed and says so,
+/// now (macOS without the glass style, the junk row without the cleaner installed) stands dimmed and says so,
 /// but keeps its place: it is the user's to arrange all the same.
 unsafe fn paint_menu_list(dc: HDC, rc: RECT, cl: i32, crt: i32, ml_i: usize, f_menu: HFONT, f_small: HFONT, f_gs: HFONT, hits: &mut Vec<(RECT, Hit)>, hov: Option<Hit>) {
     let p = pal();
@@ -2410,8 +2410,8 @@ mod tests {
     }
 
     #[test]
-    fn oxid_uses_its_official_name_in_the_theme_picker() {
-        assert_eq!(style_name(i18n::style::Style::Mac), "Oxid");
+    fn macos_uses_its_official_name_in_the_theme_picker() {
+        assert_eq!(style_name(i18n::style::Style::Mac), "macOS");
     }
 
     #[test]
