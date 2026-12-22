@@ -31,6 +31,7 @@ mod alt_order; // Alt+Tab order: normal windows before always-on-top overlays
 mod slider; // the sliders' arithmetic, kept pure so it can be tested without Windows
 mod file_manager;
 mod mac; // the macOS style's dock
+mod topmenu; // the macOS-style menu bar above the dock
 mod liquid; // its Liquid Glass, drawn by rust-glass
 mod fade; // the glass going over from one look to the next, pure
 mod quick;
@@ -1595,6 +1596,7 @@ fn main() {
         lang::init(hwnd);
         refresh_lang();
         place(hwnd);
+        topmenu::init(hi);
         refresh();
         update_remote_fg(GetForegroundWindow());
         quick::refresh();
