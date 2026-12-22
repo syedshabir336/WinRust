@@ -220,8 +220,8 @@ impl Glass {
         let n = 6;
         let (icon, h) = st::dock_sizes(st::DOCK_ICONS[self.icon], self.cfg.dock, 0.0);
         let cell = icon + 18.0;
-        let search = [0.0, 40.0, 150.0][self.search.min(2)];
-        let pill = self.search == 2;
+        let search = [0.0, 40.0, 150.0][self.dock_search.min(2)];
+        let pill = self.dock_search == 2;
         let tv = if self.cfg.taskview { 40.0 } else { 0.0 };
         let w = 12.0 + cell + search + tv + 29.0 + cell * n as f32 + 12.0;
         let dock = Rect::from_center_size(vec2(area.center().x, area.max.y - h / 2.0 - 22.0), vec2(w, h));
@@ -313,7 +313,7 @@ impl App for Glass {
         } else {
             self.settings(ctx);
         }
-        if before != (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.search, self.fill, self.float) {
+        if before != (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.dock_search, self.fill, self.float) {
             if before.7 != self.accent {
                 write_accent(self.accent);
             }
