@@ -328,11 +328,44 @@ impl Glass {
         let screen = ctx.screen;
         // macOS System Settings-style translucent sidebar and searchable category list.
         let side = rect(16.0, 16.0, 236.0, screen.height() - 32.0);
-        let categories: [(Icon, &str, usize); 4] = [
+        // The sidebar follows the broad macOS System Settings layout. Apple-only services
+        // are deliberately represented as unavailable placeholders on Windows.
+        let categories: [(Icon, &str, usize); 35] = [
             (Icon::Sun, t!("Оформление", "Appearance", tw: "外觀"), 0),
             (Icon::Grid, t!("Док", "Dock", tw: "Dock"), 1),
             (Icon::Window, t!("Рабочий стол и Dock", "Desktop & Dock", tw: "桌面與 Dock"), 2),
             (Icon::Home, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"), 3),
+            (Icon::Home, "Apple Account", 4),
+            (Icon::Search, "Wi-Fi", 5),
+            (Icon::Grid, "Bluetooth", 6),
+            (Icon::Window, "Network", 7),
+            (Icon::Window, "VPN", 8),
+            (Icon::Sun, "Battery", 9),
+            (Icon::Bell, "Notifications", 10),
+            (Icon::Bell, "Sound", 11),
+            (Icon::Moon, "Focus", 12),
+            (Icon::Window, "Screen Time", 13),
+            (Icon::Gear, "General", 14),
+            (Icon::Eye, "Accessibility", 15),
+            (Icon::Grid, "Control Center", 16),
+            (Icon::Flash, "Apple Intelligence & Siri", 17),
+            (Icon::Search, "Spotlight", 18),
+            (Icon::Eye, "Privacy & Security", 19),
+            (Icon::Window, "Displays", 20),
+            (Icon::Photo, "Wallpaper", 21),
+            (Icon::Sun, "Screen Saver", 22),
+            (Icon::Window, "Lock Screen", 23),
+            (Icon::Home, "Touch ID & Password", 24),
+            (Icon::Home, "Users & Groups", 25),
+            (Icon::Grid, "Keyboard", 26),
+            (Icon::Grid, "Trackpad", 27),
+            (Icon::Grid, "Mouse", 28),
+            (Icon::Home, "Internet Accounts", 29),
+            (Icon::Home, "Wallet & Apple Pay", 30),
+            (Icon::Grid, "Game Center", 31),
+            (Icon::Home, "Passwords", 32),
+            (Icon::Window, "Printers & Scanners", 33),
+            (Icon::Grid, "Menu Bar", 34),
         ];
         Panel::new("side", side).padding(14.0).show(ctx, |ui| {
             ui.space(5.0);
@@ -394,7 +427,7 @@ impl Glass {
         }
         let mut apps = self.apps.clone();
         let page = self.page;
-        let page_title = match page { 0 => t!("Оформление", "Appearance", tw: "外觀"), 1 => t!("Док", "Dock", tw: "Dock"), 2 => t!("Рабочий стол и Dock", "Desktop & Dock", tw: "桌面與 Dock"), _ => t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘") };
+        let page_title = categories.get(page).map(|(_, label, _)| *label).unwrap_or("General");
         Panel::new("main", content).padding(18.0).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading(page_title);
@@ -586,6 +619,41 @@ impl Glass {
                         });
                     });
                 }
+                _ => {
+                    // These panes intentionally remain honest placeholders until a Windows
+                    // implementation exists. Never imply Apple services are connected.
+                    if page == 4 {
+                        section(ui, "Apple Account", |ui| {
+                            ui.heading("Sign in to your Apple Account");
+                            ui.caption("Not available on WinRust. Apple Account, iCloud, Media & Purchases, Family Sharing, and Find My require Apple's services and authentication.");
+                            ui.separator();
+                            SettingsRow::new("Account status").icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available");
+                            });
+                            SettingsRow::new("iCloud").icon(Icon::Cloud, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available");
+                            });
+                            SettingsRow::new("Media & Purchases").icon(Icon::Photo, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available");
+                            });
+                            SettingsRow::new("Family Sharing").icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available");
+                            });
+                            SettingsRow::new("Find My").icon(Icon::Search, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available");
+                            });
+                        });
+                    } else {
+                        section(ui, page_title, |ui| {
+                            ui.caption("This settings pane is a visual placeholder. It does not change Windows settings yet.");
+                            ui.separator();
+                            SettingsRow::new("Availability").icon(Icon::Info, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not implemented");
+                            });
+                            ui.caption("WinRust will only enable controls here when a supported Windows implementation is available. Apple-only services remain unavailable.");
+                        });
+                    }
+                }
             });
         });
         self.cfg = cfg;
@@ -621,7 +689,7 @@ fn main() -> Result<(), String> {
     if let Some(file) = args.iter().position(|a| a == "--shot").and_then(|i| args.get(i + 1)) {
         // --page <n> [--tall <height>]: that page of the settings, in a window tall enough to see all of it
         let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)?.parse::<f32>().ok());
-        app.page = arg("--page").map_or(0, |n| n as usize).min(3);
+        app.page = arg("--page").map_or(0, |n| n as usize).min(34);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
     let options = Options { title: "System Settings".into(), size, min_size: (820.0, 620.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
