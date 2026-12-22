@@ -653,7 +653,43 @@ impl Glass {
                     } else {
                         settings_pages::show(ui, page, &mut page_flags, &mut page_modes);
                     }
-                } = arg("--page").map_or(0, |n| n as usize).min(34);
+                }
+            });
+        });
+        self.cfg = cfg;
+        self.page_flags = page_flags;
+        self.page_modes = page_modes;
+        (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent) = (tint, clarity, appearance, round, font, icon, accent);
+        (self.dock_search, self.fill, self.float) = (search, fill, float);
+        if apps != self.apps {
+            st::set_dock_apps(&apps);
+            self.apps = apps;
+        }
+
+        let area = Rect { min: vec2(main.min.x, main.max.y - preview_h), max: main.max };
+        self.preview(ctx, area);
+    }
+}
+
+/// Draws the window into a PNG without opening it: for the screenshots, and to look at a page while working on it.
+fn shot(file: &str, app: &mut Glass, (w, h): (f32, f32)) -> Result<(), String> {
+    app.shot = true;
+    let scale = 2.0;
+    let (pw, ph) = ((w * scale) as u32, (h * scale) as u32);
+    let mut host = rust_glass::headless::Headless::new(pw, ph, scale)?;
+    app.setup(&mut host.ctx);
+    host.settle(app, 3.0);
+    image::save_buffer(file, &host.pixels(), pw, ph, image::ExtendedColorType::Rgba8).map_err(|e| e.to_string())
+}
+
+fn main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut app = Glass::load();
+    app.welcome = args.iter().any(|a| a == "--welcome") || st::welcome_due();
+    let size = if app.welcome { welcome::WINDOW } else { (980.0, 720.0) };
+    if let Some(file) = args.iter().position(|a| a == "--shot").and_then(|i| args.get(i + 1)) {
+        let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)?.parse::<f32>().ok());
+        app.page = arg("--page").map_or(0, |n| n as usize).min(34);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
     let options = Options { title: "System Settings".into(), size, min_size: (820.0, 620.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
