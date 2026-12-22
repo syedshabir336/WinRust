@@ -6,7 +6,7 @@ use windows::Win32::{
     Media::Audio::{Endpoints::IAudioEndpointVolume},
     System::Com::{CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED},
 };
-use windows_core::Interface;
+use windows::core::Interface;
 use windows_sys::Win32::{
     Foundation::*,
     NetworkManagement::WiFi::*,
