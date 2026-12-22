@@ -772,6 +772,8 @@ unsafe fn toggle_fullscreen(h: HWND) { unsafe {
 }}
 
 fn main() {
+    // Finder owns its presentation: keep the macOS palette even when the rest of WinRust uses another style.
+    unsafe { env::set_var("WINRUST_STYLE", "macos"); }
     if env::args().nth(1).as_deref() == Some("--settings") {
         return winrust_common::settings::open_and_wait(&env::args().nth(2).unwrap_or_default());
     }

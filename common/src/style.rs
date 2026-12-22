@@ -372,6 +372,8 @@ fn reload_manual_style() {
 
 /// The current style. The file is read again at most once a second, so a program that missed the broadcast still follows.
 pub fn style() -> Style {
+    // A process-level style override (used by standalone Finder) takes precedence over saved automatic looks too.
+    if let Ok(name) = std::env::var("WINRUST_STYLE") { return Style::parse(&name); }
     if let Some(look) = windows_looks::active() { return look.style; }
     if CUR.load(Relaxed) == u8::MAX || now_ms().saturating_sub(READ_AT.load(Relaxed)) > 1000 {
         reload_manual_style();
