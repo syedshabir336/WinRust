@@ -1,0 +1,194 @@
+//! Direct Windows device controls used by the macOS-style settings surface.
+//! All mutations go through documented Win32 / WinRT / Core Audio APIs.
+use std::ptr::{null, null_mut};
+use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
+use windows::Win32::{
+    Media::Audio::{Endpoints::IAudioEndpointVolume},
+    System::Com::{CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED},
+};
+use windows_core::Interface;
+use windows_sys::Win32::{
+    Foundation::*,
+    NetworkManagement::WiFi::*,
+    System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
+};
+
+pub fn init() {
+    unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); }
+}
+
+fn radios() -> Vec<Radio> {
+    let _ = Radio::RequestAccessAsync().and_then(|op| op.join());
+    Radio::GetRadiosAsync().and_then(|op| op.join())
+        .map(|items| items.into_iter().collect()).unwrap_or_default()
+}
+
+pub fn radio_state(kind: RadioKind) -> Option<bool> {
+    let all = radios();
+    let matching: Vec<_> = all.into_iter()
+        .filter(|r| r.Kind().is_ok_and(|k| k == kind)).collect();
+    (!matching.is_empty()).then(|| matching.iter().any(|r| r.State().is_ok_and(|s| s == RadioState::On)))
+}
+
+pub fn set_radio(kind: RadioKind, on: bool) -> Result<(), &'static str> {
+    let all = radios();
+    let matching: Vec<_> = all.into_iter()
+        .filter(|r| r.Kind().is_ok_and(|k| k == kind)).collect();
+    if matching.is_empty() { return Err("No compatible radio was detected."); }
+    let wanted = if on { RadioState::On } else { RadioState::Off };
+    let mut denied = false;
+    for radio in matching {
+        match radio.SetStateAsync(wanted).and_then(|op| op.join()) {
+            Ok(RadioAccessStatus::Allowed) => {}
+            _ => denied = true,
+        }
+    }
+    if denied { Err("Windows denied radio control. Check the device-radio privacy permission or hardware switch.") }
+    else { Ok(()) }
+}
+
+/// Read the first WLAN adapter's software radio state. Hardware-disabled radios are reported separately.
+pub fn wifi_radio() -> Option<(bool, bool)> {
+    unsafe {
+        let (mut version, mut handle) = (0u32, null_mut());
+        if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return None; }
+        let mut list: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
+        if WlanEnumInterfaces(handle, null(), &mut list) != ERROR_SUCCESS || list.is_null() {
+            WlanCloseHandle(handle, null()); return None;
+        }
+        let interfaces = std::slice::from_raw_parts((*list).InterfaceInfo.as_ptr(), (*list).dwNumberOfItems as usize);
+        let mut found = false;
+        let (mut soft, mut hard) = (false, true);
+        for iface in interfaces {
+            let (mut bytes, mut data, mut kind) = (0u32, null_mut(), 0);
+            if WlanQueryInterface(handle, &iface.InterfaceGuid, wlan_intf_opcode_radio_state,
+                null(), &mut bytes, &mut data, &mut kind) == ERROR_SUCCESS && !data.is_null() {
+                let state = &*(data as *const WLAN_RADIO_STATE);
+                let phys = &state.PhyRadioState[..(state.dwNumberOfPhys as usize).min(64)];
+                soft |= phys.iter().any(|p| p.dot11SoftwareRadioState == dot11_radio_state_on);
+                hard &= phys.iter().all(|p| p.dot11HardwareRadioState == dot11_radio_state_on);
+                found = true;
+                WlanFreeMemory(data);
+            }
+        }
+        WlanFreeMemory(list as _);
+        WlanCloseHandle(handle, null());
+        found.then_some((soft, hard))
+    }
+}
+
+pub fn wifi_networks() -> Vec<(String, u32, bool)> {
+    unsafe {
+        let (mut version, mut handle) = (0u32, null_mut());
+        if WlanOpenHandle(WLAN_API_VERSION_2_0, null(), &mut version, &mut handle) != ERROR_SUCCESS { return vec![]; }
+        let mut interfaces: *mut WLAN_INTERFACE_INFO_LIST = null_mut();
+        if WlanEnumInterfaces(handle, null(), &mut interfaces) != ERROR_SUCCESS || interfaces.is_null() {
+            WlanCloseHandle(handle, null()); return vec![];
+        }
+        let mut out = Vec::new();
+        let list = std::slice::from_raw_parts((*interfaces).InterfaceInfo.as_ptr(), (*interfaces).dwNumberOfItems as usize);
+        for iface in list {
+            let mut available: *mut WLAN_AVAILABLE_NETWORK_LIST = null_mut();
+            if WlanGetAvailableNetworkList(handle, &iface.InterfaceGuid, 0, null(), &mut available) != ERROR_SUCCESS || available.is_null() { continue; }
+            let items = std::slice::from_raw_parts((*available).Network.as_ptr(), (*available).dwNumberOfItems as usize);
+            for item in items.iter().filter(|n| n.dot11BssType == dot11_BSS_type_infrastructure) {
+                let n = (item.dot11Ssid.uSSIDLength as usize).min(32);
+                let ssid = String::from_utf8_lossy(&item.dot11Ssid.ucSSID[..n]).into_owned();
+                if !ssid.is_empty() && !out.iter().any(|(s, _, _)| s == &ssid) {
+                    out.push((ssid, item.wlanSignalQuality, item.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED != 0));
+                }
+            }
+            WlanFreeMemory(available as _);
+        }
+        WlanFreeMemory(interfaces as _);
+        WlanCloseHandle(handle, null());
+        out.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.cmp(&a.1)));
+        out
+    }
+}
+
+fn endpoint() -> Option<IAudioEndpointVolume> {
+    unsafe {
+        winrust_common::audio::default_device(false)?
+            .Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).ok()
+    }
+}
+
+pub fn volume() -> Option<f32> {
+    unsafe { endpoint()?.GetMasterVolumeLevelScalar().ok() }
+}
+
+pub fn set_volume(value: f32) -> bool {
+    unsafe { endpoint().is_some_and(|e| e.SetMasterVolumeLevelScalar(value.clamp(0.0, 1.0), null()).is_ok()) }
+}
+
+pub fn muted() -> Option<bool> {
+    unsafe { Some(endpoint()?.GetMute().ok()?.as_bool()) }
+}
+
+pub fn set_muted(value: bool) -> bool {
+    unsafe { endpoint().is_some_and(|e| e.SetMute(value, null()).is_ok()) }
+}
+
+pub fn battery() -> Option<(u8, bool, bool)> {
+    let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    (unsafe { GetSystemPowerStatus(&mut s) } != 0)
+        .then_some((s.BatteryLifePercent, s.ACLineStatus == 1, s.BatteryFlag != 128 && s.BatteryFlag != 255))
+}
+
+// DDC/CI brightness control for external monitors. Built-in laptop panels often do not expose DDC/CI;
+// those devices need the Windows WMI brightness interface and are reported as unsupported here.
+#[repr(C)]
+struct PhysicalMonitor { handle: isize, description: [u16; 128] }
+#[link(name = "Dxva2")]
+unsafe extern "system" {
+    fn GetNumberOfPhysicalMonitorsFromHMONITOR(monitor: isize, count: *mut u32) -> i32;
+    fn GetPhysicalMonitorsFromHMONITOR(monitor: isize, count: u32, out: *mut PhysicalMonitor) -> i32;
+    fn GetMonitorBrightness(monitor: isize, min: *mut u32, current: *mut u32, max: *mut u32) -> i32;
+    fn SetMonitorBrightness(monitor: isize, value: u32) -> i32;
+    fn DestroyPhysicalMonitor(monitor: isize) -> i32;
+}
+
+struct BrightnessMonitors(Vec<PhysicalMonitor>);
+impl Drop for BrightnessMonitors {
+    fn drop(&mut self) { for m in &self.0 { unsafe { DestroyPhysicalMonitor(m.handle); } } }
+}
+
+unsafe extern "system" fn collect_monitor(monitor: isize, _: isize, _: *mut RECT, data: isize) -> i32 {
+    let out = &mut *(data as *mut Vec<PhysicalMonitor>);
+    let mut count = 0u32;
+    if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count) == 0 || count == 0 || count > 16 { return 1; }
+    let mut items: Vec<PhysicalMonitor> = (0..count).map(|_| std::mem::zeroed()).collect();
+    if GetPhysicalMonitorsFromHMONITOR(monitor, count, items.as_mut_ptr()) != 0 { out.extend(items); }
+    1
+}
+
+fn physical_monitors() -> BrightnessMonitors {
+    let mut out = Vec::new();
+    unsafe { windows_sys::Win32::Graphics::Gdi::EnumDisplayMonitors(null_mut(), null(), Some(collect_monitor), &mut out as *mut _ as isize); }
+    BrightnessMonitors(out)
+}
+
+pub fn brightness() -> Option<(u32, u32, u32)> {
+    let monitors = physical_monitors();
+    for m in &monitors.0 {
+        let (mut min, mut cur, mut max) = (0, 0, 0);
+        if unsafe { GetMonitorBrightness(m.handle, &mut min, &mut cur, &mut max) } != 0 {
+            return Some((min, cur, max));
+        }
+    }
+    None
+}
+
+pub fn set_brightness(percent: u32) -> bool {
+    let monitors = physical_monitors();
+    let mut changed = false;
+    for m in &monitors.0 {
+        let (mut min, mut cur, mut max) = (0, 0, 0);
+        if unsafe { GetMonitorBrightness(m.handle, &mut min, &mut cur, &mut max) } != 0 && max > min {
+            let value = min + (max - min) * percent.min(100) / 100;
+            changed |= unsafe { SetMonitorBrightness(m.handle, value) } != 0;
+        }
+    }
+    changed
+}
