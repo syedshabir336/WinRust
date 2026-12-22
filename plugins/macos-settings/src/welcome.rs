@@ -49,7 +49,12 @@ impl Glass {
         let right = Rect { min: vec2(split + 16.0, body.min.y), max: body.max };
 
         let logo = self.logo_id;
-        let (mut appearance, mut accent, mut search, mut fill) = (self.appearance, self.accent, self.search, self.fill);
+        let (mut appearance, mut accent, mut fill) = (self.appearance, self.accent, self.fill);
+        let mut search = match self.search.to_ascii_lowercase().as_str() {
+            "icon" => 1,
+            "pill" => 2,
+            _ => 0,
+        };
         let float = self.float;
         let was = size_of(self.cfg.dock);
         let mut size = was;
@@ -127,7 +132,8 @@ impl Glass {
             });
         });
 
-        (self.appearance, self.accent, self.search, self.fill) = (appearance, accent, search, fill);
+        (self.appearance, self.accent, self.fill) = (appearance, accent, fill);
+        self.search = match search { 1 => "icon", 2 => "pill", _ => "off" }.to_string();
         if size != was {
             self.icon = SIZES[size];
             self.cfg.dock = st::DOCK_HEIGHTS[SIZES[size]];
