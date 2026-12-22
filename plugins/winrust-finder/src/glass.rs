@@ -22,7 +22,7 @@ struct RenderJob {
 
 static TX: OnceLock<SyncSender<RenderJob>> = OnceLock::new();
 struct CachedFrame { width: u32, height: u32, light: bool, pixels: Vec<u8> }
-static FRAME: OnceLock<Mutex<Option<CachedFrame>>> = OnceLock::new();
+static FRAME: OnceLock<Mutex<Vec<CachedFrame>>> = OnceLock::new();
 // 0 = not started, 1 = starting, 2 = ready, 3 = GPU unavailable.
 static STATE: AtomicU8 = AtomicU8::new(0);
 
@@ -69,8 +69,13 @@ pub(crate) fn warm() {
             app.light = job.light;
             host.step(&mut app, 1.0 / 60.0, &[]);
             let pixels = host.pixels();
-            if let Ok(mut frame) = FRAME.get_or_init(|| Mutex::new(None)).lock() {
-                *frame = Some(CachedFrame { width: job.width.max(1), height: job.height.max(1), light: job.light, pixels: pixels.clone() });
+            if let Ok(mut frames) = FRAME.get_or_init(|| Mutex::new(Vec::new())).lock() {
+                let (width, height) = (job.width.max(1), job.height.max(1));
+                if let Some(frame) = frames.iter_mut().find(|f| f.width == width && f.height == height && f.light == job.light) {
+                    frame.pixels.clone_from(&pixels);
+                } else {
+                    frames.push(CachedFrame { width, height, light: job.light, pixels: pixels.clone() });
+                }
             }
             let _ = job.reply.send(pixels);
         }
@@ -88,9 +93,8 @@ pub(crate) fn request(width: u32, height: u32, pixels_per_point: f32, light: boo
 }
 
 fn cached_frame(width: u32, height: u32, light: bool) -> Option<Vec<u8>> {
-    let frame = FRAME.get()?.lock().ok()?;
-    let frame = frame.as_ref()?;
-    (frame.width == width && frame.height == height && frame.light == light).then(|| frame.pixels.clone())
+    let frames = FRAME.get()?.lock().ok()?;
+    frames.iter().find(|frame| frame.width == width && frame.height == height && frame.light == light).map(|frame| frame.pixels.clone())
 }
 
 /// Draws the latest matching RGBA frame into a Win32 HDC. Rendering itself is
