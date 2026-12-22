@@ -2667,6 +2667,7 @@ fn pin_gap(y: i32) -> usize {
 fn pin_rows() -> Vec<NavItem> {
     KNOWN_FOLDERS.with(|cell| {
         let folders = cell.get_or_init(pins::known_folders);
+        pins::import_explorer_once(folders);
         pins::load(folders).into_iter().map(|path| {
             let known = folders.iter().find(|f| pins::same_path(&f.path, &path));
             let (title, glyph) = match known {
