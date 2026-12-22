@@ -1,3 +1,9 @@
+Lucide icon artwork used by the macOS Settings sidebar
+
+Upstream project: https://github.com/lucide-icons/lucide
+Upstream SVG sources: https://github.com/lucide-icons/lucide/tree/main/icons
+The sidebar uses adapted 24px vector paths from Lucide icons. The paths are rendered locally by rust-glass; no network request or CDN is used at runtime.
+
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
