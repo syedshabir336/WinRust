@@ -56,8 +56,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 match crate::system_controls::wifi_radio() {
                     Some((enabled, hardware)) => {
                         let mut on = enabled;
-                        ui.horizontal(|ui| {
-                            ui.secondary("Wi-Fi");
+                        SettingsRow::new("Wi-Fi").icon(Icon::Wifi, Color::BLUE).show(ui, |ui| {
                             ui.add(Toggle::new(&mut on));
                         });
                         if on != enabled {
@@ -70,8 +69,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     None => { ui.caption("No WLAN adapter is available, or Windows WLAN AutoConfig is unavailable."); }
                 }
                 ui.space(8.0);
-                ui.horizontal(|ui| {
-                    ui.secondary("Available networks");
+                SettingsRow::new("Available networks").icon(Icon::Wifi, Color::BLUE).show(ui, |ui| {
                     if ui.link("Scan").clicked() {
                         let _ = crate::system_controls::wifi_scan();
                     }
@@ -104,8 +102,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 match crate::system_controls::radio_state(windows::Devices::Radios::RadioKind::Bluetooth) {
                     Some(enabled) => {
                         let mut on = enabled;
-                        ui.horizontal(|ui| {
-                            ui.secondary("Bluetooth");
+                        SettingsRow::new("Bluetooth").icon(Icon::Bluetooth, Color::INDIGO).show(ui, |ui| {
                             ui.add(Toggle::new(&mut on));
                         });
                         if on != enabled {
@@ -123,8 +120,12 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             section(ui, "Battery", |ui| {
                 match crate::system_controls::battery() {
                     Some((percent, plugged, present)) if present => {
-                        ui.heading(&format!("{percent}%"));
-                        ui.caption(if plugged { "Power source: AC adapter" } else { "Power source: battery" });
+                        SettingsRow::new("Battery level").icon(Icon::Battery, Color::GREEN).show(ui, |ui| {
+                            ui.heading(&format!("{percent}%"));
+                        });
+                        SettingsRow::new("Power source").icon(Icon::Plug, Color::TEAL).show(ui, |ui| {
+                            ui.secondary(if plugged { "AC adapter" } else { "Battery" });
+                        });
                     }
                     Some(_) => ui.caption("Windows reports that this PC has no battery."),
                     None => ui.caption("Windows could not read battery status."),
@@ -137,7 +138,9 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 } else if let Some(active) = active {
                     let labels: Vec<&str> = plans.iter().map(String::as_str).collect();
                     let mut selected = active.min(labels.len() - 1);
-                    ui.secondary("Active Windows power plan");
+                    SettingsRow::new("Active Windows power plan").icon(Icon::Gauge, Color::ORANGE).show(ui, |ui| {
+                        ui.secondary(&plans[selected]);
+                    });
                     let before = selected;
                     ui.add(Segmented::new(&mut selected, &labels).fit());
                     if selected != before && !crate::system_controls::set_power_plan(selected) {
@@ -153,7 +156,12 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     (crate::system_controls::PowerTimeout::Display, "Turn display off after"),
                     (crate::system_controls::PowerTimeout::Sleep, "Put device to sleep after"),
                 ] {
-                    ui.secondary(title);
+                    SettingsRow::new(title).icon(
+                        if matches!(kind, crate::system_controls::PowerTimeout::Display) { Icon::Monitor } else { Icon::Moon },
+                        if matches!(kind, crate::system_controls::PowerTimeout::Display) { Color::BLUE } else { Color::PURPLE },
+                    ).show(ui, |ui| {
+                        ui.caption(if matches!(kind, crate::system_controls::PowerTimeout::Display) { "Display idle timeout" } else { "System idle timeout" });
+                    });
                     let (labels, current) = crate::system_controls::power_timeout_choices(kind);
                     if let Some(current) = current {
                         let mut selected = current;
@@ -174,7 +182,9 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             section(ui, "Sound", |ui| {
                 match crate::system_controls::volume() {
                     Some(value) => {
-                        ui.secondary(&format!("Output volume · {}%", (value * 100.0).round() as u32));
+                        SettingsRow::new("Output volume").icon(Icon::Volume, Color::BLUE).show(ui, |ui| {
+                            ui.secondary(&format!("{}%", (value * 100.0).round() as u32));
+                        });
                         let mut level = ((value * 4.0).round() as usize).min(4);
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
@@ -186,8 +196,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 }
                 if let Some(muted) = crate::system_controls::muted() {
                     let mut on = muted;
-                    ui.horizontal(|ui| {
-                        ui.secondary("Mute output");
+                    SettingsRow::new("Mute output").icon(Icon::VolumeX, Color::PURPLE).show(ui, |ui| {
                         ui.add(Toggle::new(&mut on));
                     });
                     if on != muted { let _ = crate::system_controls::set_muted(on); }
@@ -200,7 +209,9 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 match crate::system_controls::brightness() {
                     Some((min, current, max)) if max > min => {
                         let percent = ((current - min) * 100 / (max - min)).min(100);
-                        ui.secondary(&format!("Brightness · {percent}%"));
+                        SettingsRow::new("Brightness").icon(Icon::Sun, Color::ORANGE).show(ui, |ui| {
+                            ui.secondary(&format!("{percent}%"));
+                        });
                         let mut level = ((percent + 12) / 25).min(4) as usize;
                         let before = level;
                         ui.add(Segmented::new(&mut level, &["0%", "25%", "50%", "75%", "100%"]).fit());
