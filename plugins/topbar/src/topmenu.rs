@@ -3,6 +3,7 @@
 use super::*;
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
+static RESERVED: AtomicBool = AtomicBool::new(false);
 const HEIGHT: i32 = 28;
 const MENU_APP: u32 = 1;
 const MENU_FILE: u32 = 2;
@@ -18,12 +19,40 @@ unsafe fn place(hwnd: HWND) {
     SetWindowPos(hwnd, HWND_TOPMOST, left, top, right - left, height(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
+// Reserve a real top-edge appbar strip while the Mac menu is enabled. A topmost
+// overlay alone paints over maximized apps (including Chrome's tab/title area).
+unsafe fn reserve_top(hwnd: HWND) {
+    let mut ab: APPBARDATA = zeroed();
+    ab.cbSize = size_of::<APPBARDATA>() as u32;
+    ab.hWnd = hwnd;
+    if !RESERVED.swap(true, Relaxed) {
+        SHAppBarMessage(ABM_NEW, &mut ab);
+    }
+    let [left, top, right, _] = barmon::rect();
+    ab.uEdge = ABE_TOP;
+    ab.rc = RECT { left, top, right, bottom: top + height() };
+    SHAppBarMessage(ABM_QUERYPOS, &mut ab);
+    ab.rc.bottom = ab.rc.top + height();
+    SHAppBarMessage(ABM_SETPOS, &mut ab);
+}
+
+unsafe fn release_top(hwnd: HWND) {
+    if RESERVED.swap(false, Relaxed) {
+        let mut ab: APPBARDATA = zeroed();
+        ab.cbSize = size_of::<APPBARDATA>() as u32;
+        ab.hWnd = hwnd;
+        SHAppBarMessage(ABM_REMOVE, &mut ab);
+    }
+}
+
 unsafe fn sync(hwnd: HWND) {
     if mac_dock() {
+        reserve_top(hwnd);
         place(hwnd);
         if IsWindowVisible(hwnd) == 0 { ShowWindow(hwnd, SW_SHOWNOACTIVATE); }
-    } else if IsWindowVisible(hwnd) != 0 {
-        ShowWindow(hwnd, SW_HIDE);
+    } else {
+        release_top(hwnd);
+        if IsWindowVisible(hwnd) != 0 { ShowWindow(hwnd, SW_HIDE); }
     }
 }
 
