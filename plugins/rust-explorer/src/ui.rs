@@ -1921,6 +1921,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());
+    let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
     let hot = HOT.get();
     let (f_txt, f_glyph, f_small, f_chip) = (font(13, 400, ui_face()) as HFONT, font(16, 400, winrust_common::style::icon_face()) as HFONT, font(12, 400, winrust_common::style::icon_face()) as HFONT, font(12, 400, ui_face()) as HFONT);
     let of = SelectObject(dc, f_txt);
@@ -1931,11 +1932,12 @@ unsafe fn paint_chrome(hwnd: HWND) {
         let on = i == active;
         let (th, ta) = (hv(TAB + i as i32, hot == TAB + i as i32 || hot == CLOSE + i as i32), hv(1000 + i as i32, on));
         let p = press_t(TAB + i as i32);
-        let base = mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.35 * p);
+        let base = if mac { mix(mix(pal().bg, pal().text, 0.075 * ta), pal().hover, th * 0.8) }
+            else { mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.35 * p) };
         let (picked, pulled) = drag.map_or((false, false), |d| (d.from == i, d.from == i && d.outside && (l.tabs.len() > 1 || !d.target.is_null())));
         // the dragged tab is dimmed in its old place (or lit while it is being pulled out into a new window)
-        fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, sc(8));
-        if ta > 0.01 { fill(dc, rc(t.left + (t.right - t.left) / 2 - sc(12), t.bottom - sc(3), t.left + (t.right - t.left) / 2 + sc(12), t.bottom), mix(pal().active, pal().accent, ta), sc(3)); }
+        fill(dc, *t, if pulled { mix(base, pal().accent, 0.45) } else if picked { mix(base, pal().bg, 0.55) } else { base }, if mac { sc(7) } else { sc(8) });
+        if ta > 0.01 && !mac { fill(dc, rc(t.left + (t.right - t.left) / 2 - sc(12), t.bottom - sc(3), t.left + (t.right - t.left) / 2 + sc(12), t.bottom), mix(pal().active, pal().accent, ta), sc(3)); }
         SelectObject(dc, f_txt);
         text(dc, &labels[i], rc(t.left + sc(14), t.top, t.right - sc(if labels.len() > 1 { 30 } else { 10 }), t.bottom), mix(pal().dim, pal().text, ta.max(th)), DT_LEFT);
         if labels.len() > 1 && (on || th > 0.05) {
@@ -1977,7 +1979,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     // toolbar buttons
     SelectObject(dc, f_glyph);
     for (k, r, g, enabled) in [(BACK, l.back, "\u{E72B}", can_back), (FWD, l.fwd, "\u{E72A}", can_fwd), (UP, l.up, "\u{E74A}", true), (RELOAD, l.reload, "\u{E72C}", true), (SEARCH, l.search, "\u{E721}", true), (VIEW, l.view, if thumbs { "\u{E80A}" } else { "\u{E8FD}" }, true), (MORE, l.more, "\u{E712}", true)] {
-        if enabled { glow(dc, k, r, pal().bg, pal().hover, sc(8), hot == k); }
+        if enabled { glow(dc, k, r, if mac { mix(pal().bg, pal().text, 0.035) } else { pal().bg }, pal().hover, if mac { sc(10) } else { sc(8) }, hot == k); }
         text(dc, g, r, if enabled { pal().text } else { off() }, DT_CENTER);
     }
     // the details pane toggle: lit while the pane is shown
@@ -2007,8 +2009,8 @@ unsafe fn paint_chrome(hwnd: HWND) {
     // address pill: accent outline while it is being edited
     let focused = !edit.is_null() && GetFocus() == edit;
     let f = hv(2000, focused);
-    fill(dc, l.pill, mix(pal().line, pal().accent, f), sc(18));
-    fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), pill(), sc(17));
+    fill(dc, l.pill, mix(pal().line, pal().accent, f), if mac { sc(12) } else { sc(18) });
+    fill(dc, rc(l.pill.left + 1, l.pill.top + 1, l.pill.right - 1, l.pill.bottom - 1), if mac { mix(pill(), pal().bg, 0.25) } else { pill() }, if mac { sc(11) } else { sc(17) });
     SelectObject(dc, f_glyph);
     let searching = SEARCHING.with_borrow(|s| s.clone());
     text(dc, if searching.is_some() || asking() { "\u{E721}" } else { "\u{E838}" }, rc(l.pill.left + sc(10), l.pill.top, l.pill.left + sc(38), l.pill.bottom), mix(pal().dim, pal().accent, f), DT_CENTER);
