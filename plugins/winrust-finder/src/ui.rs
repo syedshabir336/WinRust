@@ -3109,9 +3109,24 @@ unsafe fn paint_nav(hwnd: HWND) {
                 let (mut iw, mut ih) = (0, 0);
                 ImageList_GetIconSize(himl as _, &mut iw, &mut ih);
                 ImageList_Draw(himl as _, icon, dc, r.left + sc(25) - iw / 2, (line.top + line.bottom - ih) / 2, ILD_TRANSPARENT);
-            } else {
+            } else if it.glyph == ONEDRIVE_GLYPH {
+                // Keep Microsoft's own OneDrive mark; brand identity is not a generic navigation glyph.
                 SelectObject(dc, f_glyph);
                 text(dc, it.glyph, rc(r.left + sc(10), line.top, r.left + sc(40), line.bottom), if mac && ta > 0.01 { pal().accent } else { mix(pal().dim, pal().accent, ta) }, DT_CENTER);
+            } else {
+                let glyph = match it.glyph {
+                    "\\u{E80F}" => rust_glass::Icon::Home,
+                    "\\u{E74D}" => rust_glass::Icon::Trash,
+                    "\\u{E7F4}" | "\\u{EDA2}" => rust_glass::Icon::Monitor,
+                    "\\u{E8CE}" => rust_glass::Icon::Network,
+                    "\\u{E710}" => rust_glass::Icon::Plus,
+                    "\\u{E756}" => rust_glass::Icon::Menu,
+                    "\\u{E8EA}" => rust_glass::Icon::Phone,
+                    _ => rust_glass::Icon::Folder,
+                };
+                let surface = if th > 0.01 || ta > 0.01 { mix(pal().bg, pal().hover, th.max(ta * 0.35)) } else { pal().bg };
+                lucide(dc, glyph, rc(r.left + sc(10), line.top, r.left + sc(40), line.bottom),
+                    if mac && ta > 0.01 { pal().accent } else { mix(pal().dim, pal().accent, ta) }, surface);
             }
             SelectObject(dc, f_txt);
             text(dc, &it.title, rc(r.left + sc(48), line.top, r.right - sc(8), line.bottom), if mac && ta > 0.01 { pal().accent } else { mix(pal().dim, pal().text, ta.max(th)) }, DT_LEFT);
