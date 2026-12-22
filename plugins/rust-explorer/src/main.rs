@@ -78,15 +78,6 @@ use edits::*;
 
 static DESKTOP: AtomicBool = AtomicBool::new(false);
 fn desk() -> bool { DESKTOP.load(Relaxed) }
-/// In macOS mode, the Windows key is Command for Explorer shortcuts.
-fn explorer_mods() -> u32 {
-    use winrust_common::shortcuts::{MOD_CONTROL, MOD_WIN};
-    let mods = winrust_common::shortcuts::current_mods();
-    if winrust_common::style::style() == winrust_common::style::Style::Mac && mods & MOD_WIN != 0 {
-        (mods & !MOD_WIN) | MOD_CONTROL
-    } else { mods }
-}
-
 const CLR_NONE: isize = 0xFFFF_FFFF; // list background / text background: let the parent's wallpaper show through
 thread_local! { static WALL: std::cell::Cell<(isize, i32, i32)> = const { std::cell::Cell::new((0, 0, 0)) }; } // (HBITMAP, w, h)
 /// The virtual screen (every monitor): x, y, width, height. The desktop window covers it so each monitor gets its wallpaper.
@@ -874,7 +865,7 @@ fn main() {
             if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN)
                 && !browser.is_null() && GetAncestor(msg.hwnd, GA_ROOT) == browser && IsWindowEnabled(browser) != 0
             {
-                let mods = explorer_mods();
+                let mods = winrust_common::shortcuts::current_mods();
                 if handlers::allow_close_tab_globally(msg.hwnd == list, mods)
                     && winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerCloseTab).matches(mods, msg.wParam as u32)
                 {
@@ -886,7 +877,7 @@ fn main() {
             if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN)
                 && !browser.is_null() && GetAncestor(msg.hwnd, GA_ROOT) == browser
             {
-                let mods = explorer_mods();
+                let mods = winrust_common::shortcuts::current_mods();
                 let vk = msg.wParam as u32;
                 if winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerFullscreen).matches(mods, vk)
                     && handlers::allow_fullscreen_key(focus_is_text_input(browser), mods, vk)
@@ -916,7 +907,7 @@ fn main() {
                 }
             }
             if msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN {
-                let mods = explorer_mods();
+                let mods = winrust_common::shortcuts::current_mods();
                 let is_undo = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerUndo).matches(mods, msg.wParam as u32);
                 let is_redo = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerRedo).matches(mods, msg.wParam as u32);
                 if is_undo || is_redo {
@@ -936,7 +927,7 @@ fn main() {
             if !desk() && (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) && msg.wParam == 0x79 /* VK_F10 */
                 && msg.lParam & (1 << 30) == 0
             {
-                let mods = explorer_mods();
+                let mods = winrust_common::shortcuts::current_mods();
                 let shift_f10_free = !winrust_common::shortcuts::ALL.iter().any(|&a| {
                     a.tool() == winrust_common::shortcuts::Tool::Explorer
                         && winrust_common::shortcuts::get(a).matches(winrust_common::shortcuts::MOD_SHIFT, 0x79)
@@ -948,7 +939,7 @@ fn main() {
                 }
             }
             if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) && msg.hwnd == list {
-                let mods = explorer_mods();
+                let mods = winrust_common::shortcuts::current_mods();
                 if handlers::handle_list_key(GetAncestor(msg.hwnd, GA_ROOT), msg.wParam as u32, mods) {
                     continue;
                 }

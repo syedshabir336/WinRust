@@ -37,8 +37,7 @@ pub(super) unsafe fn append(m: HMENU) {
         (3, "\u{E8FD}", small_label()),
         (4, "\u{EA37}", t!("Таблица", "Details", ja: "詳細", pt: "Detalhes", zh: "详细信息", es: "Detalles", de: "Details", fr: "Détails", tr: "Ayrıntılar", tw: "詳細資料", ko: "자세히")),
     ];
-    let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
-    for (i, glyph, label) in rows { let label = if mac { ["Icon View (Extra Large)", "Icon View (Large)", "Icon View (Medium)", "Icon View (Small)", "List View"][i] } else { label }; let shortcut = if mac { format!("⌘⇧{}", if i == 4 { 6 } else { i + 1 }) } else { format!("Ctrl+Shift+{}", if i == 4 { 6 } else { i + 1 }) }; unsafe { menu::item(m, FIRST + i, glyph, &format!("{label}\t{shortcut}"), FIRST + i == now) }; }
+    for (i, glyph, label) in rows { unsafe { menu::item(m, FIRST + i, glyph, &format!("{label}\tCtrl+Shift+{}", if i == 4 { 6 } else { i + 1 }), FIRST + i == now) }; }
 }
 
 /// The view picked as menu id `id`.

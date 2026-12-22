@@ -109,16 +109,9 @@ pub(super) struct Choices {
 pub(super) unsafe fn populate(new: HMENU) -> Choices {
     let new_kinds = kinds();
     let key = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::ExplorerNewFolder);
-    let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
     let mut new_icons = Vec::new();
     for (i, k) in new_kinds.iter().enumerate() {
-        let label = if mac && k.is_folder() {
-            format!("New Folder\t{}", key.format().replace("Ctrl+Shift", "⌘⇧"))
-        } else if mac {
-            k.label.clone()
-        } else {
-            menu_label_for(k, key)
-        };
+        let label = menu_label_for(k, key);
         let bmp = icon_bitmap(k);
         let id = NEW_ID as usize + i;
         if bmp.is_null() {
@@ -129,7 +122,7 @@ pub(super) unsafe fn populate(new: HMENU) -> Choices {
         }
     }
     menu::sep(new);
-    menu::item(new, NEW_TYPE_ID as usize, "\u{E710}", if mac { "Add New File Type…" } else { t!("Добавить тип файла…", "Add new file type…", ja: "ファイルの種類を追加…", pt: "Adicionar tipo de arquivo…", zh: "新建文件类型…", es: "Agregar tipo de archivo…", de: "Dateityp hinzufügen…", fr: "Ajouter un type de fichier…", tr: "Dosya türü ekle…", tw: "新增檔案類型…") }, false);
+    menu::item(new, NEW_TYPE_ID as usize, "\u{E710}", t!("Добавить тип файла…", "Add new file type…", ja: "ファイルの種類を追加…", pt: "Adicionar tipo de arquivo…", zh: "新建文件类型…", es: "Agregar tipo de archivo…", de: "Dateityp hinzufügen…", fr: "Ajouter un type de fichier…", tr: "Dosya türü ekle…", tw: "新增檔案類型…"), false);
     Choices { kinds: new_kinds, icons: new_icons }
 }
 
