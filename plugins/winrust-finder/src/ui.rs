@@ -2002,7 +2002,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
 
     // toolbar buttons
     SelectObject(dc, f_glyph);
-    for (k, r, glyph, enabled) in [(BACK, l.back, rust_glass::Icon::ChevronLeft, can_back), (FWD, l.fwd, rust_glass::Icon::ChevronRight, can_fwd), (UP, l.up, rust_glass::Icon::ArrowUp, true), (RELOAD, l.reload, rust_glass::Icon::RefreshCw, true), (SEARCH, l.search, rust_glass::Icon::Search, true), (VIEW, l.view, if thumbs { rust_glass::Icon::Grid } else { rust_glass::Icon::List }, true), (MORE, l.more, rust_glass::Icon::Ellipsis, true)] {
+    for (k, r, glyph, enabled) in [(BACK, l.back, rust_glass::Icon::ChevronLeft, can_back), (FWD, l.fwd, rust_glass::Icon::ChevronRight, can_fwd), (UP, l.up, rust_glass::Icon::ChevronUp, true), (RELOAD, l.reload, rust_glass::Icon::Clock, true), (SEARCH, l.search, rust_glass::Icon::Search, true), (VIEW, l.view, if thumbs { rust_glass::Icon::Grid } else { rust_glass::Icon::PanelsTopLeft }, true), (MORE, l.more, rust_glass::Icon::Ellipsis, true)] {
         let surface = if mac { mix(pal().bg, pal().text, 0.035) } else { pal().bg };
         if enabled { glow(dc, k, r, surface, pal().hover, if mac { sc(10) } else { sc(8) }, hot == k); }
         lucide(dc, glyph, r, if enabled { pal().text } else { off() }, if hot == k { pal().hover } else { surface });
@@ -2012,7 +2012,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     let side_base = if side_on { mix(pal().bg, pal().accent, 0.16) } else { pal().bg };
     if side_on { fill(dc, l.side, side_base, sc(8)); }
     glow(dc, SIDE, l.side, side_base, pal().hover, sc(8), hot == SIDE);
-    lucide(dc, rust_glass::Icon::PanelRight, l.side, if side_on { pal().accent } else { pal().text }, if hot == SIDE { pal().hover } else { side_base });
+    lucide(dc, rust_glass::Icon::PanelsTopLeft, l.side, if side_on { pal().accent } else { pal().text }, if hot == SIDE { pal().hover } else { side_base });
 
     // New button with its drop-down chevron
     if l.new.right > l.new.left {
