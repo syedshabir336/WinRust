@@ -227,6 +227,70 @@ pub fn set_muted(value: bool) -> bool {
     unsafe { endpoint().is_some_and(|e| e.SetMute(value, null()).is_ok()) }
 }
 
+// Power-plan operations use the documented PowrProf API. Names and the selected scheme
+// are always read from Windows; WinRust never invents a local plan state.
+use windows_sys::core::GUID;
+
+fn same_guid(a: &GUID, b: &GUID) -> bool {
+    (a.data1, a.data2, a.data3, a.data4) == (b.data1, b.data2, b.data3, b.data4)
+}
+
+fn power_schemes() -> Vec<GUID> {
+    let mut out = Vec::new();
+    for index in 0.. {
+        let mut guid: GUID = unsafe { std::mem::zeroed() };
+        let mut bytes = std::mem::size_of::<GUID>() as u32;
+        let result = unsafe {
+            windows_sys::Win32::System::Power::PowerEnumerate(
+                null_mut(), null(), null(), windows_sys::Win32::System::Power::ACCESS_SCHEME,
+                index, &mut guid as *mut GUID as *mut u8, &mut bytes,
+            )
+        };
+        if result != ERROR_SUCCESS { break; }
+        out.push(guid);
+        if out.len() >= 64 { break; }
+    }
+    out
+}
+
+fn active_power_scheme() -> Option<GUID> {
+    let mut ptr: *mut GUID = null_mut();
+    if unsafe { windows_sys::Win32::System::Power::PowerGetActiveScheme(null_mut(), &mut ptr) } != ERROR_SUCCESS || ptr.is_null() {
+        return None;
+    }
+    let guid = unsafe { *ptr };
+    unsafe { LocalFree(ptr as _) };
+    Some(guid)
+}
+
+fn power_scheme_name(guid: &GUID) -> String {
+    use windows_sys::Win32::System::Power::PowerReadFriendlyName;
+    let mut bytes = 0u32;
+    unsafe { PowerReadFriendlyName(null_mut(), guid, null(), null(), null_mut(), &mut bytes); }
+    if bytes < 2 || bytes > 64 * 1024 { return "Unknown plan".into(); }
+    let mut buffer = vec![0u8; bytes as usize];
+    if unsafe { PowerReadFriendlyName(null_mut(), guid, null(), null(), buffer.as_mut_ptr(), &mut bytes) } != ERROR_SUCCESS {
+        return "Unknown plan".into();
+    }
+    let units = buffer.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b))
+        .take_while(|&unit| unit != 0).collect::<Vec<_>>();
+    String::from_utf16_lossy(&units)
+}
+
+/// Available Windows power plans and the index of the plan currently active.
+pub fn power_plans() -> (Vec<String>, Option<usize>) {
+    let schemes = power_schemes();
+    let active = active_power_scheme();
+    let selected = active.as_ref().and_then(|current| schemes.iter().position(|g| same_guid(g, current)));
+    (schemes.iter().map(power_scheme_name).collect(), selected)
+}
+
+/// Activate a plan by its current Windows enumeration index.
+pub fn set_power_plan(index: usize) -> bool {
+    let Some(guid) = power_schemes().get(index).copied() else { return false; };
+    unsafe { windows_sys::Win32::System::Power::PowerSetActiveScheme(null_mut(), &guid) == ERROR_SUCCESS }
+}
+
 pub fn battery() -> Option<(u8, bool, bool)> {
     let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
     (unsafe { GetSystemPowerStatus(&mut s) } != 0)
