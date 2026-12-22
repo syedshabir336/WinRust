@@ -75,14 +75,23 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                 if networks.is_empty() {
                     ui.caption("No networks are currently visible. Check that Wi-Fi is enabled and location access permits network scanning.");
                 } else {
+                    let mut action_result: Option<&str> = None;
                     for (name, signal, connected) in networks.iter().take(12) {
                         ui.horizontal(|ui| {
-                            ui.label(if *connected { format!("✓  {name}") } else { name.clone() });
+                            ui.secondary(if *connected { format!("✓  {name}") } else { name.clone() });
                             ui.secondary(format!("{signal}%"));
+                            if *connected {
+                                if ui.link("Disconnect").clicked() {
+                                    action_result = Some(if crate::system_controls::wifi_disconnect() { "Disconnected." } else { "Windows could not disconnect this adapter." });
+                                }
+                            } else if ui.link("Connect").clicked() {
+                                action_result = Some(if crate::system_controls::wifi_connect_saved(name) { "Connecting to the saved network…" } else { "No saved profile for this network, or Windows refused the connection." });
+                            }
                         });
                     }
+                    if let Some(message) = action_result { ui.caption(message); }
                 }
-                ui.caption("Network discovery uses the Windows WLAN API. Connecting to new networks and entering passwords is not yet available in this pane.");
+                ui.caption("Network discovery, saved-profile connection and disconnect use the Windows WLAN API. New networks that need a password are not yet supported in this pane.");
             });
         }
         6 => {
@@ -91,7 +100,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     Some(enabled) => {
                         let mut on = enabled;
                         ui.horizontal(|ui| {
-                            ui.label("Bluetooth");
+                            ui.secondary("Bluetooth");
                             ui.add(Toggle::new(&mut on));
                         });
                         if on != enabled {
