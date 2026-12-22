@@ -6,7 +6,6 @@ use windows::Win32::{
     Media::Audio::{Endpoints::IAudioEndpointVolume},
     System::Com::{CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED},
 };
-use windows::core::Interface;
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR},
@@ -231,7 +230,7 @@ pub fn set_muted(value: bool) -> bool {
 pub fn battery() -> Option<(u8, bool, bool)> {
     let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
     (unsafe { GetSystemPowerStatus(&mut s) } != 0)
-        .then_some((s.BatteryLifePercent, s.ACLineStatus == 1, s.BatteryFlag != 128 && s.BatteryFlag != 255))
+        .then_some((s.BatteryLifePercent, s.ACLineStatus == 1, s.BatteryFlag != 128 && s.BatteryFlag != 255 && s.BatteryLifePercent <= 100))
 }
 
 // DDC/CI brightness control for external monitors. Built-in laptop panels often do not expose DDC/CI;
