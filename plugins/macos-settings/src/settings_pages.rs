@@ -138,10 +138,10 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                     let labels: Vec<&str> = plans.iter().map(String::as_str).collect();
                     let mut selected = active.min(labels.len() - 1);
                     ui.secondary("Active Windows power plan");
-                    if ui.add(Segmented::new(&mut selected, &labels).fit()).changed() {
-                        if !crate::system_controls::set_power_plan(selected) {
-                            ui.caption("Windows could not activate the selected power plan. Check device policy and permissions.");
-                        }
+                    let before = selected;
+                    ui.add(Segmented::new(&mut selected, &labels).fit());
+                    if selected != before && !crate::system_controls::set_power_plan(selected) {
+                        ui.caption("Windows could not activate the selected power plan. Check device policy and permissions.");
                     }
                     ui.caption("Changes are applied to the active Windows power scheme using PowrProf. Battery and plugged-in policies remain managed by Windows.");
                 } else {
