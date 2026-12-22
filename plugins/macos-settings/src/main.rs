@@ -5,7 +5,7 @@
 //!
 //!   macos-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
 //!   macos-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
-//!                                       --page <0..2> picks the page of the settings, --tall <height> a taller window
+//!                                       --page <0..3> picks the page of the settings, --tall <height> a taller window
 #![windows_subsystem = "windows"]
 
 #[macro_use]
@@ -48,6 +48,7 @@ struct Glass {
     logo_id: Option<ImageId>,
     wall_size: (f32, f32),
     page: usize,
+    search: String,
     /// The welcome page is up instead of the settings.
     welcome: bool,
     /// True during headless --shot rendering (avoid persisting welcome_seen).
@@ -155,6 +156,7 @@ impl Glass {
             logo_id: None,
             wall_size: (16.0, 9.0),
             page: 0,
+            search: String::new(),
             welcome: false,
             shot: false,
         }
@@ -324,24 +326,52 @@ impl Glass {
     /// The settings: a sidebar, the page it picks and the dock's preview under it.
     fn settings(&mut self, ctx: &mut Context) {
         let screen = ctx.screen;
-        // the sidebar
-        let side = rect(16.0, 16.0, 200.0, screen.height() - 32.0);
+        // macOS System Settings-style translucent sidebar and searchable category list.
+        let side = rect(16.0, 16.0, 236.0, screen.height() - 32.0);
+        let categories: [(Icon, &str, usize); 4] = [
+            (Icon::Sun, t!("Оформление", "Appearance", tw: "外觀"), 0),
+            (Icon::Grid, t!("Док", "Dock", tw: "Dock"), 1),
+            (Icon::Window, t!("Рабочий стол и Dock", "Desktop & Dock", tw: "桌面與 Dock"), 2),
+            (Icon::Home, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"), 3),
+        ];
         Panel::new("side", side).padding(14.0).show(ctx, |ui| {
-            ui.space(6.0);
-            if let Some(id) = self.logo_id {
-                ui.image(id, vec2(54.0, 54.0), 0.0);
-                ui.space(8.0);
-            }
-            ui.heading("macOS");
-            ui.secondary(t!("Liquid Glass для WinRust", "Liquid Glass for WinRust", tw: "適用於 WinRust 的液態玻璃"));
-            ui.space(14.0);
-            nav_list(ui, &mut self.page, &[(Icon::Drop, t!("Оформление", "Appearance", tw: "外觀")), (Icon::Grid, t!("Док", "Dock", tw: "Dock")), (Icon::Home, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"))]);
+            ui.space(5.0);
+            ui.heading(t!("Системные настройки", "System Settings", tw: "系統設定"));
+            ui.secondary("macOS · WinRust");
+            ui.space(12.0);
+            ui.add(TextEdit::new(&mut self.search).search().hint(t!("Поиск", "Search", tw: "搜尋")));
             ui.space(10.0);
+            let needle = self.search.trim().to_lowercase();
+            let visible: Vec<(Icon, &str, usize)> = categories.iter().copied()
+                .filter(|(_, label, _)| needle.is_empty() || label.to_lowercase().contains(&needle))
+                .collect();
+            let mut selected = visible.iter().position(|(_, _, page)| *page == self.page).unwrap_or(0);
+            let nav: Vec<(Icon, &str)> = visible.iter().map(|(icon, label, _)| (*icon, *label)).collect();
+            if !nav.is_empty() {
+                nav_list(ui, &mut selected, &nav);
+                if let Some((_, _, page)) = visible.get(selected) {
+                    self.page = *page;
+                }
+            } else {
+                ui.caption(t!("Нет совпадений", "No matching settings", tw: "找不到符合的設定"));
+            }
+            ui.space(14.0);
+            ui.separator();
+            ui.space(8.0);
+            ui.horizontal(|ui| {
+                if let Some(id) = self.logo_id {
+                    ui.image(id, vec2(34.0, 34.0), 0.0);
+                }
+                ui.vertical(150.0, |ui| {
+                    ui.styled_text("WinRust", TextStyle::new(13.0).weight(Weight::Semibold), Color::WHITE);
+                    ui.secondary(t!("Настройки Dock", "Dock settings", tw: "Dock 設定"));
+                });
+            });
+            ui.space(6.0);
             if ui.link(t!("Приветствие", "Welcome page", tw: "歡迎頁面")).clicked() {
                 self.welcome = true;
             }
         });
-
         let main = Rect { min: vec2(side.max.x + 16.0, 16.0), max: vec2(screen.max.x - 16.0, screen.max.y - 16.0) };
         let preview_h = 150.0;
         let content = Rect { min: main.min, max: vec2(main.max.x, main.max.y - preview_h) };
@@ -364,7 +394,14 @@ impl Glass {
         }
         let mut apps = self.apps.clone();
         let page = self.page;
+        let page_title = match page { 0 => t!("Оформление", "Appearance", tw: "外觀"), 1 => t!("Док", "Dock", tw: "Dock"), 2 => t!("Рабочий стол и Dock", "Desktop & Dock", tw: "桌面與 Dock"), _ => t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘") };
         Panel::new("main", content).padding(18.0).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading(page_title);
+                ui.space(8.0);
+                ui.secondary("macOS");
+            });
+            ui.space(8.0);
             ScrollArea::new().show(ui, |ui| match page {
                 0 => {
                     section(ui, t!("Материал", "Material", tw: "材質"), |ui| {
@@ -438,6 +475,8 @@ impl Glass {
                             ui.add(Slider::new(&mut round, 0.0..=1.0).width(200.0));
                         });
                     });
+                }
+                2 => {
                     section(ui, t!("Развёрнутые окна", "Maximized apps", tw: "最大化視窗"), |ui| {
                         ui.spacing = 4.0;
                         ui.add(Segmented::new(&mut fill, &[t!("Над доком", "With the dock below", tw: "停留在 Dock 上方"), t!("Во весь экран", "Full screen", tw: "全螢幕")]).fit());
@@ -481,7 +520,7 @@ impl Glass {
                         });
                     });
                 }
-                _ => {
+                3 => {
                     section(ui, t!("Пуск", "Start", tw: "開始"), |ui| {
                         ui.spacing = 4.0;
                         SettingsRow::new(t!("Быстрый доступ", "Quick access", tw: "快速存取")).icon(Icon::Star, Color::YELLOW).show(ui, |ui| {
@@ -578,14 +617,14 @@ fn main() -> Result<(), String> {
     let mut app = Glass::load();
     // asked for, or nobody has been here yet: the bar opens the page after a first install, this covers its failing to
     app.welcome = args.iter().any(|a| a == "--welcome") || st::welcome_due();
-    let size = if app.welcome { welcome::WINDOW } else { (820.0, 640.0) };
+    let size = if app.welcome { welcome::WINDOW } else { (980.0, 720.0) };
     if let Some(file) = args.iter().position(|a| a == "--shot").and_then(|i| args.get(i + 1)) {
         // --page <n> [--tall <height>]: that page of the settings, in a window tall enough to see all of it
         let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)?.parse::<f32>().ok());
-        app.page = arg("--page").map_or(0, |n| n as usize).min(2);
+        app.page = arg("--page").map_or(0, |n| n as usize).min(3);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
-    let options = Options { title: "macOS".into(), size, min_size: (700.0, 540.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
+    let options = Options { title: "System Settings".into(), size, min_size: (820.0, 620.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
     run(options, app)
 }
 
