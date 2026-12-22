@@ -2,7 +2,7 @@
 //! that every WinRust program reads. The bar creates most of them elevated; it lets users write them (topbar/src/shared.rs),
 //! an older bar does not, and then a change is refused with a note.
 use super::*;
-use winrust_common::style::{self as st, rgb, ALL, AUTOHIDES, ICON_SIZES, OPACITIES, PALS, SIDES};
+use winrust_common::style::{self as st, ALL, AUTOHIDES, ICON_SIZES, OPACITIES, PALS, SIDES};
 
 /// The gallery: GALLERY_COLS cards a line, each line two rows tall.
 pub(super) const GALLERY_COLS: usize = 4;
@@ -158,29 +158,17 @@ pub(super) unsafe fn card(dc: HDC, r: RECT, i: usize, font: isize, t: &Theme, dp
             draw::shape(dc, inset(view, -p(1)), t.card, corner(9));
         }
         draw::shape(dc, view, pal.bg, corner(8));
-        let line = |top: i32, x: i32, w: i32, h: i32, c: u32| draw::shape(dc, RECT { left: view.left + x, top: view.top + p(top), right: view.left + x + w, bottom: view.top + p(top + h) }, c, corner(2));
+        let line = |top: i32, w: i32, h: i32, c: u32| draw::shape(dc, RECT { left: view.left + p(10), top: view.top + p(top), right: view.left + p(10) + w, bottom: view.top + p(top + h) }, c, corner(2));
         let w = view.right - view.left - p(20);
-        if s == st::Style::Mac {
-            // macOS window chrome: traffic-light controls and a compact menu/title row.
-            for (k, c) in [rgb(255, 95, 86), rgb(255, 189, 46), rgb(39, 201, 63)].into_iter().enumerate() {
-                let x = view.left + p(11 + k as i32 * 12);
-                draw::shape(dc, RECT { left: x, top: view.top + p(8), right: x + p(7), bottom: view.top + p(15) }, c, p(7));
-            }
-            line(10, p(54), w / 3, 4, pal.text);
-            line(22, p(10), w * 2 / 3, 4, pal.dim);
-            line(33, p(10), w, 7, pal.hover);
-        } else {
-            line(10, p(10), w * 2 / 3, 6, pal.text);
-            line(22, p(10), w / 2, 4, pal.dim);
-            line(33, p(10), w, 8, pal.hover);
-        }
-        // the bar at the bottom with its buttons; macOS uses rounded app tiles rather than narrow task buttons.
+        line(10, w * 2 / 3, 6, pal.text);
+        line(22, w / 2, 4, pal.dim);
+        line(33, w, 8, pal.hover);
+        // the bar at the bottom with its buttons
         let bar = RECT { left: view.left + p(5), top: view.bottom - p(17), right: view.right - p(5), bottom: view.bottom - p(5) };
         draw::shape(dc, bar, pal.active, corner(5));
         for (k, c) in [pal.accent, pal.text, pal.dim, pal.line].into_iter().enumerate() {
             let x = (bar.left + bar.right) / 2 - p(22) + p(12) * k as i32;
-            let tile = RECT { left: x, top: bar.top + p(2), right: x + p(8), bottom: bar.bottom - p(2) };
-            draw::shape(dc, tile, c, if s == st::Style::Mac { p(3) } else { corner(3) });
+            draw::shape(dc, RECT { left: x, top: bar.top + p(3), right: x + p(7), bottom: bar.bottom - p(2) }, c, corner(3));
         }
         let name = RECT { left: r.left, top: view.bottom + p(4), right: r.right, bottom: r.bottom };
         draw::text(dc, font, s.title(), name, if s == st::style() { t.fg } else { t.dim }, DT_CENTER);
