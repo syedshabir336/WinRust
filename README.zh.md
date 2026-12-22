@@ -67,7 +67,7 @@
 </tr>
 <tr>
 <td width="33%" valign="top"><b>可逆</b><br>每项改动前都会保存原值，卸载时自动还原。一个按钮即可全部移除。</td>
-<td width="33%" valign="top"><b>随心定制</b><br>9 种样式和已保存外观，包括 Liquid Glass 的 Oxid 停靠栏（BETA）、任意配色、栏可放在任意边缘、支持 12 种语言。</td>
+<td width="33%" valign="top"><b>随心定制</b><br>11 种样式和已保存外观，包括 macOS Liquid Glass 停靠栏、任意配色、栏可放在任意边缘、支持 12 种语言。</td>
 <td width="33%" valign="top"><b>一起参与</b><br>在 <a href="https://discord.gg/5H4r7kBsxP">Discord</a> 上用英语或俄语获取帮助、分享点子和桌面配置。</td>
 </tr>
 </table>
@@ -173,7 +173,7 @@ Windows 搜索是可选项：在精简过的 Windows 上（例如去掉 Windows 
 | **红宝石** | 深石榴红配明亮的红宝石色点缀：平滑的上下渐变，带一层柔和光泽，出现在栏和面板背后 |
 | **Windows 98** (BETA) | 经典灰色配藏青色点缀，直角，Tahoma。目前仅包含颜色、圆角和字体，尚无 3D 斜面边框 |
 | **Windows 7** (BETA) | 类 Aero 毛玻璃蓝配白色文字 |
-| **Oxid** (BETA; [@bloodyhill](https://github.com/bloodyhill)) | 在 GPU 上渲染的 Liquid Glass 停靠栏与面板；玻璃效果可关闭 |
+| **macOS** | Liquid Glass 停靠栏，带平滑应用图标、运行状态指示，以及任务栏、文件管理器和设置共用的浅色/深色配色；可关闭玻璃效果 |
 
 <details>
 <summary><b>已保存外观、主题文件与预览透明度</b></summary>
