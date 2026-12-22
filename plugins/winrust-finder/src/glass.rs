@@ -112,11 +112,11 @@ pub(crate) unsafe fn paint(dc: windows_sys::Win32::Graphics::Gdi::HDC, width: u3
             biBitCount: 32,
             biCompression: BI_RGB,
             biSizeImage: (width * height * 4) as u32,
-            ..std::mem::zeroed()
+            ..unsafe { std::mem::zeroed() }
         },
-        bmiColors: [std::mem::zeroed()],
+        bmiColors: [unsafe { std::mem::zeroed() }],
     };
-    SetDIBitsToDevice(dc, 0, 0, width, height, 0, 0, 0, height, rgba.as_ptr().cast(), &info, DIB_RGB_COLORS);
+    unsafe { SetDIBitsToDevice(dc, 0, 0, width, height, 0, 0, 0, height, rgba.as_ptr().cast(), &info, DIB_RGB_COLORS); }
     true
 }
 
