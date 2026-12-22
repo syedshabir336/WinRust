@@ -1,7 +1,6 @@
-// The macOS style: one slim bar of Liquid Glass (liquid.rs) as wide as what is on it. Left to right: Start, a search
-// pill, the apps (a soft tile behind the one in front, a short line under each running one), the tray and status
-// icons, and the time and date on one line. No rim or shadow; hovering gently magnifies app icons.
-// App icons are scaled smoothly from hi-res sources by GDI+.
+// The macOS style: a centered, floating Liquid Glass shelf containing application icons only.
+// It has no Start button, search field, Windows tray, system-status cluster or clock. App icons
+// magnify smoothly under the pointer and running apps receive subtle indicators.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
     ColorAdjustTypeDefault, ColorMatrix, ColorMatrixFlagsDefault, GdipAddPathArc, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreateImageAttributes, GdipCreatePath, GdipDeletePath, GdipDisposeImage,
@@ -51,7 +50,7 @@ fn size_step() -> i32 {
 /// size setting takes the icon from 30 to 38 px and the dock is 9 px more.
 fn sizes() -> (f32, f32) {
     let g = i18n::style::glass_cfg();
-    i18n::style::dock_sizes(g.icon, g.dock, (22 + size_step()) as f32 + 16.0 * i18n::style::icon_size() as f32 / 100.0)
+    i18n::style::dock_sizes(g.icon, g.dock, (30 + size_step()) as f32 + 16.0 * i18n::style::icon_size() as f32 / 100.0)
 }
 
 /// The size of the side text and of the side symbols (1.0: 13 px and 16 px): they follow the dock's height.
@@ -179,7 +178,7 @@ pub(crate) fn search() -> (i32, i32, bool) { (0, 0, false) }
 pub(crate) fn taskview() -> (i32, i32) { (0, 0) }
 
 /// Where the first app's cell starts: after Start, search, Task View and a divider.
-pub(crate) fn apps_x0() -> i32 { pad() + cell() }
+pub(crate) fn apps_x0() -> i32 { pad() }
 
 /// The middle of search or Task View, along the bar (for their labels).
 pub(crate) fn lead_cx(h: i32) -> i32 {
@@ -201,17 +200,10 @@ pub(crate) fn bell_x(l: &Layout) -> i32 {
     l.clock.0 - group_gap() - bell_w()
 }
 
-/// Where the apps end (`n`: buttons on the bar, Start included).
-fn apps_end(n: i32) -> i32 {
-    if n > 1 { apps_x0() + (n - 1) * cell() } else { apps_x0() - divider_room() }
-}
-
-/// The width the bar wants: everything on it, and no more.
+/// The width of the icon shelf: one cell per visible app, with equal glass padding at both ends.
 pub(crate) unsafe fn target_w() -> i32 {
-    let big = 100_000;
-    let l = layout(big);
-    let w = apps_end(primary_n() as i32) + divider_room() + (big - l.apps.0);
-    w.min(crate::barmon::width() - sc(16))
+    let visible = primary_n().saturating_sub(1) as i32; // the first button is the hidden Windows Start slot
+    (2 * pad() + visible * cell()).min(crate::barmon::width() - sc(16))
 }
 
 pub(crate) unsafe fn width() -> i32 {
