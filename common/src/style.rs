@@ -1496,11 +1496,12 @@ mod tests {
     }
 
     #[test]
-    fn oxid_is_a_beta_style_with_a_legacy_alias() {
+    fn macos_is_a_stable_style_with_a_legacy_oxid_alias() {
         assert_eq!(Style::parse(" Oxid "), Style::Mac);
         assert_eq!(Style::parse("MACOS"), Style::Mac);
-        assert_eq!(Style::Mac.name(), "oxid");
-        assert!(Style::Mac.beta());
+        assert_eq!(Style::Mac.name(), "macos");
+        assert_eq!(Style::Mac.title(), "macOS");
+        assert!(!Style::Mac.beta());
         let index = ALL.iter().position(|&s| s == Style::Mac).unwrap();
         assert_eq!(PALS[index].accent, rgb(10, 132, 255));
     }
