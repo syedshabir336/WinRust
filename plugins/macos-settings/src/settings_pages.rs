@@ -69,3 +69,22 @@ pub fn show(ui: &mut Ui, page: usize, flags: &mut [bool; 70], modes: &mut [usize
         ui.caption("This is an in-app macOS-style settings surface. It does not launch Windows Settings or claim to change operating-system services.");
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::pane;
+
+    #[test]
+    fn every_cross_platform_category_has_its_own_pane() {
+        for page in [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34] {
+            assert!(pane(page).is_some(), "missing in-app pane for category {page}");
+        }
+    }
+
+    #[test]
+    fn apple_service_categories_are_not_faked_as_windows_features() {
+        for page in [4, 17, 30, 31] {
+            assert!(pane(page).is_none(), "Apple-only category {page} must remain unavailable");
+        }
+    }
+}
