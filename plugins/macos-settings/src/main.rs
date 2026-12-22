@@ -237,7 +237,7 @@ impl Glass {
         let ink = if dark { Color::WHITE } else { Color::gray(0.1) };
         let accent = hex(ACCENTS[self.accent].2);
         let colors = [accent, Color::ORANGE, Color::GREEN, Color::PINK, Color::INDIGO, Color::TEAL];
-        let icons = [Icon::Folder, Icon::Mail, Icon::Music, Icon::Photo, Icon::Calendar, Icon::Gear];
+        let icons = [Icon::Folder, Icon::Mail, Icon::Music, Icon::Image, Icon::Calendar, Icon::Settings];
         let dots = self.cfg.dots;
         Panel::new("preview-dock", dock).corner(Corner::Radius(radius)).material(self.dock_material()).padding(0.0).show(ctx, |ui| {
             let mut p = ui.painter();
@@ -350,14 +350,14 @@ impl Glass {
             (Icon::Volume, "Sound", 11),
             (Icon::Moon, "Focus", 12),
             (Icon::Clock, "Screen Time", 13),
-            (Icon::Gear, "General", 14),
+            (Icon::Settings, "General", 14),
             (Icon::UserRound, "Accessibility", 15),
             (Icon::SlidersHorizontal, "Control Center", 16),
             (Icon::Sparkles, "Apple Intelligence & Siri", 17),
             (Icon::Search, "Spotlight", 18),
             (Icon::ShieldCheck, "Privacy & Security", 19),
             (Icon::Monitor, "Displays", 20),
-            (Icon::Photo, "Wallpaper", 21),
+            (Icon::Image, "Wallpaper", 21),
             (Icon::Sun, "Screen Saver", 22),
             (Icon::Lock, "Lock Screen", 23),
             (Icon::KeyRound, "Touch ID & Password", 24),
