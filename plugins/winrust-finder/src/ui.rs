@@ -1918,7 +1918,9 @@ unsafe fn paint_chrome(hwnd: HWND) {
     let bg = CreateSolidBrush(pal().bg);
     FillRect(dc, &cr, bg);
     DeleteObject(bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    let glass_active = winrust_common::style::style() == winrust_common::style::Style::Mac;
+    let glass_ready = glass_active && glass::paint(dc, cr.right.max(1) as u32, cr.bottom.max(1) as u32, scale(), winrust_common::style::style().light());
+    if !glass_ready { winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0); }
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());
     let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
@@ -2075,6 +2077,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     DeleteObject(bmp);
     DeleteDC(dc);
     if BUSY.get() { SetTimer(hwnd, 4, 16, None); } else { KillTimer(hwnd, 4); }
+    if glass_active { SetTimer(hwnd, 6, 33, None); } else { KillTimer(hwnd, 6); }
     EndPaint(hwnd, &ps);
 }
 
@@ -3151,6 +3154,7 @@ pub unsafe extern "system" fn nav_proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) 
         WM_DESTROY => stop_nav_anim(h),
         WM_TIMER if wp == 4 => { InvalidateRect(h, ptr::null(), 0); }
         WM_TIMER if wp == 5 => step_nav_anim(h),
+        WM_TIMER if wp == 6 => { InvalidateRect(h, ptr::null(), 0); }
         WM_SETCURSOR => {
             if (lp & 0xFFFF) as u32 == HTCLIENT {
                 let mut pt: POINT = std::mem::zeroed();
