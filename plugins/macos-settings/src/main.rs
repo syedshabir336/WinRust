@@ -15,6 +15,7 @@ use rust_glass::prelude::*;
 use winrust_common::style::{self as st, GlassCfg};
 
 mod welcome; // the first-run page
+mod windows_settings; // native Windows Settings URI bridge
 
 /// The accent colours of macOS, as `colors.txt` writes them.
 const ACCENTS: [(&str, &str, u32); 8] = [
@@ -643,14 +644,26 @@ impl Glass {
                                 ui.secondary("Not available");
                             });
                         });
+                    } else if let Some(target) = windows_settings::uri(page) {
+                        section(ui, page_title, |ui| {
+                            ui.caption("This pane is connected to the native Windows Settings app. Windows owns the controls and saves changes directly; WinRust does not keep a separate, potentially stale copy.");
+                            ui.separator();
+                            SettingsRow::new("Windows settings").icon(Icon::Window, Color::TEAL).show(ui, |ui| {
+                                ui.secondary(target);
+                            });
+                            ui.space(8.0);
+                            if ui.link("Open in Windows Settings").clicked() {
+                                let _ = windows_settings::open(page);
+                            }
+                            ui.caption("The corresponding Windows page opens in a separate window. Some options depend on your Windows version, hardware, drivers, and administrator policy.");
+                        });
                     } else {
                         section(ui, page_title, |ui| {
-                            ui.caption("This settings pane is a visual placeholder. It does not change Windows settings yet.");
+                            ui.caption("Not available on WinRust. This pane depends on Apple services or hardware and is not simulated with unrelated Windows controls.");
                             ui.separator();
                             SettingsRow::new("Availability").icon(Icon::Eye, Color::gray(0.45)).show(ui, |ui| {
-                                ui.secondary("Not implemented");
+                                ui.secondary("Not available");
                             });
-                            ui.caption("WinRust will only enable controls here when a supported Windows implementation is available. Apple-only services remain unavailable.");
                         });
                     }
                 }
