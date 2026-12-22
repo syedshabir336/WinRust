@@ -48,7 +48,7 @@ unsafe fn paint(hwnd: HWND) {
     DeleteObject(bg);
     let scale = super::display_scale();
     let font = CreateFontW(
-        (-(13.0 * scale).round() as i32), 0, 0, 0, FW_NORMAL as i32, 0, 0, 0,
+        -(13.0 * scale).round() as i32, 0, 0, 0, FW_NORMAL as i32, 0, 0, 0,
         DEFAULT_CHARSET as u32, OUT_DEFAULT_PRECIS as u32, CLIP_DEFAULT_PRECIS as u32,
         CLEARTYPE_QUALITY as u32, (DEFAULT_PITCH | FF_DONTCARE) as u32, wide("Segoe UI Variable").as_ptr()
     );
