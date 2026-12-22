@@ -1,0 +1,22 @@
+[package]
+name = "macos-settings"
+version = "0.1.0"
+edition = "2024"
+description = "macOS settings: a Liquid Glass dock for WinRust, drawn with rust-glass"
+
+[[bin]]
+name = "macos-settings"
+path = "src/main.rs"
+
+[dependencies]
+winrust-common = { path = "../../common", features = ["audio", "radios"] }
+rust-glass = { path = "../../vendor/rust-glass" }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "webp"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WiFi", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Devices_Radios", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[lints]
+workspace = true

@@ -283,6 +283,25 @@ pub(crate) fn files_uninstall() -> Result<(), String> {
     Ok(())
 }
 
+/// Finder is a separate application; it shares the standalone file-manager install location, not Explorer's shell hooks.
+pub(crate) const FINDER_EXE: &str = "winrust-finder.exe";
+
+pub(crate) fn finder_install() -> Result<(), String> {
+    with_payload(&[FINDER_EXE], |d| {
+        let dst = files_dir().join(FINDER_EXE);
+        i18n::proc::kill_exe(&dst);
+        fs::create_dir_all(files_dir()).map_err(|e| e.to_string())?;
+        put(&d.join(FINDER_EXE), &dst)?;
+        soft("WinRust Finder", shortcut(&start_lnk("WinRust Finder"), &dst, ""));
+        Ok(())
+    })
+}
+
+pub(crate) fn finder_uninstall() -> Result<(), String> {
+    tool_remove(FINDER_EXE, &files_dir(), Some("WinRust Finder"));
+    Ok(())
+}
+
 /// Also moves an old install out of the real WizTree's folder: the shortcut then points at the new place.
 pub(crate) fn wz_install() -> Result<(), String> {
     tool_install("wiztree.exe", &wz_dir(), Some("WinRust Disk"))?;

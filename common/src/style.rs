@@ -171,7 +171,7 @@ impl Style {
             Style::Win7 => "win7",
             Style::Win11Light => "win11-light",
             Style::Win11Dark => "win11-dark",
-            Style::Mac => "oxid",
+            Style::Mac => "macos",
         }
     }
     /// The name the user sees.
@@ -187,13 +187,13 @@ impl Style {
             Style::Win7 => "Windows 7",
             Style::Win11Light => crate::t!("Windows 11 (светлая)", "Windows 11 Light", ja: "Windows 11 ライト", pt: "Windows 11 claro", zh: "Windows 11 浅色", tw: "Windows 11 淺色"),
             Style::Win11Dark => crate::t!("Windows 11 (тёмная)", "Windows 11 Dark", ja: "Windows 11 ダーク", pt: "Windows 11 escuro", zh: "Windows 11 深色", tw: "Windows 11 深色"),
-            Style::Mac => "Oxid",
+            Style::Mac => "macOS",
         }
     }
     /// Unknown or empty text (no file yet, a hand edit) is the normal style.
     pub fn parse(s: &str) -> Style {
-        if s.trim().eq_ignore_ascii_case("macos") {
-            return Style::Mac; // what Oxid was called before it had a name
+        if ["macos", "oxid"].iter().any(|name| s.trim().eq_ignore_ascii_case(name)) {
+            return Style::Mac; // keep the earlier Oxid name readable in saved themes
         }
         ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Normal)
     }
@@ -204,7 +204,7 @@ impl Style {
     }
     /// Still unfinished: the menu marks it with a red BETA.
     pub fn beta(self) -> bool {
-        matches!(self, Style::Win98 | Style::Win7 | Style::Mac)
+        matches!(self, Style::Win98 | Style::Win7)
     }
     /// Frosted glass: the bar and its panels blur what is behind them (DWM acrylic), drawn on black that DWM keys out.
     pub fn glass(self) -> bool {
@@ -372,6 +372,8 @@ fn reload_manual_style() {
 
 /// The current style. The file is read again at most once a second, so a program that missed the broadcast still follows.
 pub fn style() -> Style {
+    // A process-level style override (used by standalone Finder) takes precedence over saved automatic looks too.
+    if let Ok(name) = std::env::var("WINRUST_STYLE") { return Style::parse(&name); }
     if let Some(look) = windows_looks::active() { return look.style; }
     if CUR.load(Relaxed) == u8::MAX || now_ms().saturating_sub(READ_AT.load(Relaxed)) > 1000 {
         reload_manual_style();
@@ -880,7 +882,7 @@ pub fn glass_cfg() -> GlassCfg {
     GLASS.get(|t| parse_glass(t.unwrap_or_default()))
 }
 
-/// Writes Oxid's `glass.txt` and refreshes the in-process cache.
+/// Writes the macOS look's `glass.txt` and refreshes the in-process cache.
 pub fn save_glass(cfg: &GlassCfg) -> io::Result<()> {
     write_file("glass.txt", &glass_text(cfg))?;
     GLASS.store(*cfg);
@@ -1496,11 +1498,12 @@ mod tests {
     }
 
     #[test]
-    fn oxid_is_a_beta_style_with_a_legacy_alias() {
+    fn macos_is_a_stable_style_with_a_legacy_oxid_alias() {
         assert_eq!(Style::parse(" Oxid "), Style::Mac);
         assert_eq!(Style::parse("MACOS"), Style::Mac);
-        assert_eq!(Style::Mac.name(), "oxid");
-        assert!(Style::Mac.beta());
+        assert_eq!(Style::Mac.name(), "macos");
+        assert_eq!(Style::Mac.title(), "macOS");
+        assert!(!Style::Mac.beta());
         let index = ALL.iter().position(|&s| s == Style::Mac).unwrap();
         assert_eq!(PALS[index].accent, rgb(10, 132, 255));
     }
@@ -1718,4 +1721,13 @@ mod tests {
         assert!(!keep_tmp_on_replace_error(&io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION as i32)));
         assert!(!keep_tmp_on_replace_error(&io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32)));
     }
+    #[test]
+    fn macos_style_name_is_stable_and_oxid_remains_a_legacy_alias() {
+        assert_eq!(Style::Mac.name(), "macos");
+        assert_eq!(Style::Mac.title(), "macOS");
+        assert!(!Style::Mac.beta());
+        assert_eq!(Style::parse("macos"), Style::Mac);
+        assert_eq!(Style::parse("Oxid"), Style::Mac);
+    }
+
 }

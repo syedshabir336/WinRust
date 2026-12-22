@@ -59,6 +59,7 @@ members = [
     "plugins/rtaskmgr-win32",
     "plugins/rs-du",
     "plugins/rust-explorer",
+    "plugins/winrust-finder",
     "plugins/rust-explorer/picker",
     "plugins/rs-shell",
     "plugins/rs-wallpaper",
@@ -69,7 +70,7 @@ members = [
     "plugins/rust-settings",
     "plugins/rust-shortcuts",
     "plugins/wintools",
-    "plugins/oxid-settings",
+    "plugins/macos-settings",
     "tools/winrust-sign",
 ]
 # Stay separate projects with their own target\ and Cargo.lock, because they need panic = "unwind" (the profile below is

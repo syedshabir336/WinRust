@@ -45,9 +45,30 @@ pub fn start_tile(px: Option<i32>, gap: i32, original: i32) -> i32 {
     px.map_or(original, |width| (width / 2 - gap).max(1))
 }
 
+
+/// The macOS Dock's hover magnification. `progress` is the eased hover amount (0..1);
+/// `near` includes the hovered cell and its immediate neighbours. The fixed cell width remains
+/// the hit target, so magnification cannot make adjacent buttons steal one another's clicks.
+pub fn dock_magnified(base: f32, cell: i32, hovered: bool, near: bool, progress: f32) -> f32 {
+    if !near { return base; }
+    let gain = if hovered { 0.28 } else { 0.12 };
+    let cap = (cell - 4).max(8) as f32;
+    (base * (1.0 + gain * progress.clamp(0.0, 1.0))).min(cap).round()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_magnification_is_eased_local_and_stays_inside_its_hit_cell() {
+        assert_eq!(dock_magnified(40.0, 58, true, true, 0.0), 40.0);
+        assert_eq!(dock_magnified(40.0, 58, true, true, 1.0), 51.0);
+        assert_eq!(dock_magnified(40.0, 58, false, true, 1.0), 45.0);
+        assert_eq!(dock_magnified(40.0, 58, false, false, 1.0), 40.0);
+        assert_eq!(dock_magnified(80.0, 58, true, true, 1.0), 54.0);
+        assert_eq!(dock_magnified(40.0, 58, true, true, 2.0), 51.0);
+    }
 
     #[test]
     fn navigation_icons_keep_auto_and_invalid_values_on_the_original_path() {

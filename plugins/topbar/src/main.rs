@@ -31,6 +31,7 @@ mod alt_order; // Alt+Tab order: normal windows before always-on-top overlays
 mod slider; // the sliders' arithmetic, kept pure so it can be tested without Windows
 mod file_manager;
 mod mac; // the macOS style's dock
+mod topmenu; // the macOS-style menu bar above the dock
 mod liquid; // its Liquid Glass, drawn by rust-glass
 mod fade; // the glass going over from one look to the next, pure
 mod quick;
@@ -1595,6 +1596,7 @@ fn main() {
         lang::init(hwnd);
         refresh_lang();
         place(hwnd);
+        topmenu::init(hi);
         refresh();
         update_remote_fg(GetForegroundWindow());
         quick::refresh();
@@ -1608,7 +1610,7 @@ fn main() {
         hist::init(hwnd);
         island::update(); // the Dynamic Island, when it is switched on
         bar_anim(hwnd); // the bar slides in (it starts hidden above the screen)
-        mac::welcome(); // a first install of Oxid: its welcome page, once
+        mac::welcome(); // a first install of the macOS dock: its welcome page, once
         SetTimer(hwnd, 3, 250, None); // fullscreen watch
         windows_sys::Win32::UI::Accessibility::SetWinEventHook(0x000A, 0x000B, null_mut(), Some(snap_proc), 0, 0, 0); // EVENT_SYSTEM_MOVESIZESTART..END
         // Foreground includes our own popups, so opening Start or another panel dismisses the tray.
@@ -2025,7 +2027,7 @@ mod tests {
     fn system_group_is_as_wide_as_it_draws() {
         use super::*;
         if mac_dock() {
-            return; // this PC runs the Oxid dock, which lays the group out by its symbols' ink (mac::status)
+            return; // this PC runs the macOS dock, which lays the group out by its symbols' ink (mac::status)
         }
         set_opt(Opt::NoLang, 0);
         BAT.set((-1, false)); // a desktop: no battery in the group

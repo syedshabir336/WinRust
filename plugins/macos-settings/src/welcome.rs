@@ -1,5 +1,5 @@
 //! The welcome page: the five choices that shape the dock most, a few things that are good to know, and the dock's
-//! preview under them. The bar opens it once after a first install (`oxid-settings --welcome`); "Welcome page" in the
+//! preview under them. The bar opens it once after a first install (`macos-settings --welcome`); "Welcome page" in the
 //! sidebar of the settings brings it back.
 //!
 //! Nothing is written until something is chosen: what the page shows first is what the dock already is, the defaults
@@ -16,7 +16,7 @@ const SIZES: [usize; 3] = [1, 2, 4];
 
 fn tips() -> [(Icon, Color, &'static str); 5] {
     [
-        (Icon::Gear, Color::INDIGO, t!("Нажмите правой кнопкой по доку и выберите «Настройки Oxid», чтобы вернуться к этим параметрам.", "Right-click the dock and choose Oxid settings to come back to all of this.", tw: "在 Dock 上按右鍵並選擇「Oxid 設定」，即可隨時回到這些設定。")),
+        (Icon::Gear, Color::INDIGO, t!("Нажмите правой кнопкой по доку и выберите «Настройки macOS», чтобы вернуться к этим параметрам.", "Right-click the dock and choose macOS settings to come back to all of this.", tw: "在 Dock 上按右鍵並選擇「macOS 設定」，即可隨時回到這些設定。")),
         (Icon::Camera, Color::BLUE, t!("Print Screen позволяет выбрать область экрана. Нажмите на уведомление после снимка, чтобы сделать пометки.", "Print Screen lets you pick an area. Click the notice that follows to mark the picture up.", tw: "按下 Print Screen 可選取擷取區域。點選隨後出現的通知即可在圖片上加上標記。")),
         (Icon::Layers, Color::PURPLE, t!("Наведите курсор на приложение на доке, чтобы увидеть его окна, и нажмите на нужное.", "Point at an app on the dock to see its windows, then click the one you want.", tw: "將游標移至 Dock 上的應用程式即可檢視其視窗，點選即可切換。")),
         (Icon::Window, Color::TEAL, t!("Нажмите в правый нижний угол экрана, чтобы показать рабочий стол.", "Click the bottom right corner of the screen to show the desktop.", tw: "點選螢幕右下角即可顯示桌面。")),
@@ -63,7 +63,7 @@ impl Glass {
                     let w = ui.available_width();
                     ui.vertical(w, |ui| {
                         ui.spacing = 2.0;
-                        ui.heading(t!("Добро пожаловать в Oxid", "Welcome to Oxid", tw: "歡迎使用 Oxid"));
+                        ui.heading(t!("Добро пожаловать в macOS", "Welcome to macOS", tw: "歡迎使用 macOS"));
                         ui.secondary(t!("Пять настроек задают вид дока. Изменения применяются сразу.", "Five choices set up your dock. It changes as you pick.", tw: "五個選項即可設定您的 Dock，變更會即時套用。"));
                     });
                 });

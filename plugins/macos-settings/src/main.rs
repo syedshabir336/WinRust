@@ -1,11 +1,11 @@
-//! Oxid's settings: a Liquid Glass dock for WinRust. Drawn with rust-glass over the user's wallpaper.
+//! macOS's settings: a Liquid Glass dock for WinRust. Drawn with rust-glass over the user's wallpaper.
 //!
 //! Every change is written at once to %ProgramData%\WinRust (glass.txt, icon-size.txt and the accent in colors.txt);
 //! the bar re-reads those files every second and repaints, so the dock changes while the slider moves.
 //!
-//!   oxid-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
-//!   oxid-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
-//!                                       --page <0..2> picks the page of the settings, --tall <height> a taller window
+//!   macos-settings --welcome             opens on the welcome page (the bar does this once, after a first install)
+//!   macos-settings --shot <file.png>     draws the window into a picture instead of opening it (with --welcome: that page)
+//!                                       --page <0..34> picks the page of the settings, --tall <height> a taller window
 #![windows_subsystem = "windows"]
 
 #[macro_use]
@@ -15,6 +15,8 @@ use rust_glass::prelude::*;
 use winrust_common::style::{self as st, GlassCfg};
 
 mod welcome; // the first-run page
+mod settings_pages; // in-app macOS-style preference panes
+mod system_controls; // direct Windows device APIs
 
 /// The accent colours of macOS, as `colors.txt` writes them.
 const ACCENTS: [(&str, &str, u32); 8] = [
@@ -33,7 +35,7 @@ struct Glass {
     tint: f32,
     clarity: f32,
     appearance: usize,
-    search: usize,
+    dock_search: usize,
     fill: usize,
     float: usize,
     apps: Vec<String>,
@@ -48,10 +50,13 @@ struct Glass {
     logo_id: Option<ImageId>,
     wall_size: (f32, f32),
     page: usize,
+    search: String,
     /// The welcome page is up instead of the settings.
     welcome: bool,
     /// True during headless --shot rendering (avoid persisting welcome_seen).
     shot: bool,
+    page_flags: [bool; 70],
+    page_modes: [usize; 35],
 }
 
 fn hex(c: u32) -> Color {
@@ -101,16 +106,16 @@ fn swatches(ui: &mut Ui, accent: &mut usize) {
     }
 }
 
-/// Oxid's ring, as RGBA.
+/// macOS's ring, as RGBA.
 fn logo() -> Option<(u32, u32, Vec<u8>)> {
-    let img = image::load_from_memory(include_bytes!("../oxid.png")).ok()?.to_rgba8();
+    let img = image::load_from_memory(include_bytes!("../macos.png")).ok()?.to_rgba8();
     Some((img.width(), img.height(), img.into_raw()))
 }
 
 /// The desktop wallpaper, scaled down, as RGBA: the glass of this window bends it.
 fn wallpaper() -> Option<(u32, u32, Vec<u8>)> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETDESKWALLPAPER, SystemParametersInfoW};
-    if std::env::var_os("OXID_PLAIN").is_some() {
+    if std::env::var_os("MACOS_PLAIN").or_else(|| std::env::var_os("OXID_PLAIN")).is_some() {
         return None; // for screenshots: the gradient instead of somebody's wallpaper
     }
     let mut buf = [0u16; 520];
@@ -139,7 +144,7 @@ impl Glass {
             tint: cfg.tint as f32 / 100.0,
             clarity: cfg.clarity as f32 / 100.0,
             appearance: (cfg.appearance as usize).min(2),
-            search: [0, 2, 1][(cfg.search as usize).min(2)], // shown as Off, Icon, Pill
+            dock_search: [0, 2, 1][(cfg.search as usize).min(2)], // shown as Off, Icon, Pill
             fill: cfg.fill as usize,
             float: if cfg.float { 2 } else if cfg.shelf { 0 } else { 1 }, // shown as Notch, Hides, Stays
             apps: st::dock_apps(),
@@ -155,8 +160,11 @@ impl Glass {
             logo_id: None,
             wall_size: (16.0, 9.0),
             page: 0,
+            search: String::new(),
             welcome: false,
             shot: false,
+            page_flags: [false; 70],
+            page_modes: [0; 35],
         }
     }
 
@@ -165,7 +173,7 @@ impl Glass {
         self.cfg.clarity = (self.clarity * 100.0).round() as u8;
         let appearance_changed = self.cfg.appearance != self.appearance as u8;
         self.cfg.appearance = self.appearance as u8;
-        self.cfg.search = [0, 2, 1][self.search.min(2)];
+        self.cfg.search = [0, 2, 1][self.dock_search.min(2)];
         self.cfg.fill = self.fill == 1;
         self.cfg.float = self.float == 2;
         self.cfg.shelf = self.float != 1;
@@ -218,8 +226,8 @@ impl Glass {
         let n = 6;
         let (icon, h) = st::dock_sizes(st::DOCK_ICONS[self.icon], self.cfg.dock, 0.0);
         let cell = icon + 18.0;
-        let search = [0.0, 40.0, 150.0][self.search.min(2)];
-        let pill = self.search == 2;
+        let search = [0.0, 40.0, 150.0][self.dock_search.min(2)];
+        let pill = self.dock_search == 2;
         let tv = if self.cfg.taskview { 40.0 } else { 0.0 };
         let w = 12.0 + cell + search + tv + 29.0 + cell * n as f32 + 12.0;
         let dock = Rect::from_center_size(vec2(area.center().x, area.max.y - h / 2.0 - 22.0), vec2(w, h));
@@ -230,7 +238,7 @@ impl Glass {
         let ink = if dark { Color::WHITE } else { Color::gray(0.1) };
         let accent = hex(ACCENTS[self.accent].2);
         let colors = [accent, Color::ORANGE, Color::GREEN, Color::PINK, Color::INDIGO, Color::TEAL];
-        let icons = [Icon::Folder, Icon::Mail, Icon::Music, Icon::Photo, Icon::Calendar, Icon::Gear];
+        let icons = [Icon::Folder, Icon::Mail, Icon::Music, Icon::Image, Icon::Calendar, Icon::Settings];
         let dots = self.cfg.dots;
         Panel::new("preview-dock", dock).corner(Corner::Radius(radius)).material(self.dock_material()).padding(0.0).show(ctx, |ui| {
             let mut p = ui.painter();
@@ -305,13 +313,13 @@ impl App for Glass {
             None => ctx.background().gradient(screen.expand(64.0), 0.0, hex(0x2A7F8C), hex(0xD07A2C), vec2(0.5, 0.5)), // the ring's own teal and amber
         }
 
-        let before = (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.search, self.fill, self.float);
+        let before = (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.dock_search, self.fill, self.float);
         if self.welcome {
             self.welcome(ctx);
         } else {
             self.settings(ctx);
         }
-        if before != (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.search, self.fill, self.float) {
+        if before != (self.cfg, self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent, self.dock_search, self.fill, self.float) {
             if before.7 != self.accent {
                 write_accent(self.accent);
             }
@@ -324,24 +332,85 @@ impl Glass {
     /// The settings: a sidebar, the page it picks and the dock's preview under it.
     fn settings(&mut self, ctx: &mut Context) {
         let screen = ctx.screen;
-        // the sidebar
-        let side = rect(16.0, 16.0, 200.0, screen.height() - 32.0);
+        // macOS System Settings-style translucent sidebar and searchable category list.
+        let side = rect(16.0, 16.0, 236.0, screen.height() - 32.0);
+        // The sidebar follows the broad macOS System Settings layout. Apple-only services
+        // are deliberately represented as unavailable placeholders on Windows.
+        let categories: [(Icon, &str, usize); 35] = [
+            (Icon::Sun, t!("Оформление", "Appearance", tw: "外觀"), 0),
+            (Icon::PanelsTopLeft, t!("Док", "Dock", tw: "Dock"), 1),
+            (Icon::Monitor, t!("Рабочий стол и Dock", "Desktop & Dock", tw: "桌面與 Dock"), 2),
+            (Icon::Clock, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"), 3),
+            (Icon::UserRound, "Apple Account", 4),
+            (Icon::Wifi, "Wi-Fi", 5),
+            (Icon::Bluetooth, "Bluetooth", 6),
+            (Icon::Network, "Network", 7),
+            (Icon::Link, "VPN", 8),
+            (Icon::Battery, "Battery", 9),
+            (Icon::Bell, "Notifications", 10),
+            (Icon::Volume, "Sound", 11),
+            (Icon::Moon, "Focus", 12),
+            (Icon::Clock, "Screen Time", 13),
+            (Icon::Settings, "General", 14),
+            (Icon::UserRound, "Accessibility", 15),
+            (Icon::SlidersHorizontal, "Control Center", 16),
+            (Icon::Sparkles, "Apple Intelligence & Siri", 17),
+            (Icon::Search, "Spotlight", 18),
+            (Icon::ShieldCheck, "Privacy & Security", 19),
+            (Icon::Monitor, "Displays", 20),
+            (Icon::Image, "Wallpaper", 21),
+            (Icon::Sun, "Screen Saver", 22),
+            (Icon::Lock, "Lock Screen", 23),
+            (Icon::KeyRound, "Touch ID & Password", 24),
+            (Icon::Users, "Users & Groups", 25),
+            (Icon::Keyboard, "Keyboard", 26),
+            (Icon::SlidersHorizontal, "Trackpad", 27),
+            (Icon::Mouse, "Mouse", 28),
+            (Icon::Mail, "Internet Accounts", 29),
+            (Icon::Wallet, "Wallet & Apple Pay", 30),
+            (Icon::Gamepad, "Game Center", 31),
+            (Icon::KeyRound, "Passwords", 32),
+            (Icon::Printer, "Printers & Scanners", 33),
+            (Icon::Menu, "Menu Bar", 34),
+        ];
         Panel::new("side", side).padding(14.0).show(ctx, |ui| {
-            ui.space(6.0);
-            if let Some(id) = self.logo_id {
-                ui.image(id, vec2(54.0, 54.0), 0.0);
-                ui.space(8.0);
-            }
-            ui.heading("Oxid");
-            ui.secondary(t!("Liquid Glass для WinRust", "Liquid Glass for WinRust", tw: "適用於 WinRust 的液態玻璃"));
-            ui.space(14.0);
-            nav_list(ui, &mut self.page, &[(Icon::Drop, t!("Оформление", "Appearance", tw: "外觀")), (Icon::Grid, t!("Док", "Dock", tw: "Dock")), (Icon::Home, t!("Пуск и часы", "Start & Clock", tw: "開始與時鐘"))]);
+            ui.space(5.0);
+            ui.heading(t!("Системные настройки", "System Settings", tw: "系統設定"));
+            ui.secondary("macOS · WinRust");
+            ui.space(12.0);
+            ui.add(TextEdit::new(&mut self.search).search().hint(t!("Поиск", "Search", tw: "搜尋")));
             ui.space(10.0);
+            let needle = self.search.trim().to_lowercase();
+            let visible: Vec<(Icon, &str, usize)> = categories.iter().copied()
+                .filter(|(_, label, _)| needle.is_empty() || label.to_lowercase().contains(&needle))
+                .collect();
+            let mut selected = visible.iter().position(|(_, _, page)| *page == self.page).unwrap_or(0);
+            let nav: Vec<(Icon, &str)> = visible.iter().map(|(icon, label, _)| (*icon, *label)).collect();
+            if !nav.is_empty() {
+                nav_list(ui, &mut selected, &nav);
+                if let Some((_, _, page)) = visible.get(selected) {
+                    self.page = *page;
+                }
+            } else {
+                ui.caption(t!("Нет совпадений", "No matching settings", tw: "找不到符合的設定"));
+            }
+            ui.space(14.0);
+            ui.separator();
+            ui.space(8.0);
+            ui.horizontal(|ui| {
+                if let Some(id) = self.logo_id {
+                    ui.image(id, vec2(34.0, 34.0), 0.0);
+                }
+                ui.vertical(150.0, |ui| {
+                    ui.styled_text("WinRust", TextStyle::new(13.0).weight(Weight::Semibold), Color::WHITE);
+                    ui.secondary(t!("Настройки Dock", "Dock settings", tw: "Dock 設定"));
+                });
+            });
+            ui.space(6.0);
             if ui.link(t!("Приветствие", "Welcome page", tw: "歡迎頁面")).clicked() {
                 self.welcome = true;
             }
         });
-
         let main = Rect { min: vec2(side.max.x + 16.0, 16.0), max: vec2(screen.max.x - 16.0, screen.max.y - 16.0) };
         let preview_h = 150.0;
         let content = Rect { min: main.min, max: vec2(main.max.x, main.max.y - preview_h) };
@@ -350,7 +419,9 @@ impl Glass {
             self.font = 3;
         }
         let (mut tint, mut clarity, mut appearance, mut round, mut font, mut icon, mut accent) = (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent);
-        let (mut search, mut fill, mut float) = (self.search, self.fill, self.float);
+        let (mut search, mut fill, mut float) = (self.dock_search, self.fill, self.float);
+        let mut page_flags = self.page_flags;
+        let mut page_modes = self.page_modes;
         // the apps to offer: the ones on the dock now, and the ones already chosen
         self.frame += 1;
         if self.frame % 90 == 1 {
@@ -364,7 +435,14 @@ impl Glass {
         }
         let mut apps = self.apps.clone();
         let page = self.page;
+        let page_title = categories.get(page).map(|(_, label, _)| *label).unwrap_or("General");
         Panel::new("main", content).padding(18.0).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.heading(page_title);
+                ui.space(8.0);
+                ui.secondary("macOS");
+            });
+            ui.space(8.0);
             ScrollArea::new().show(ui, |ui| match page {
                 0 => {
                     section(ui, t!("Материал", "Material", tw: "材質"), |ui| {
@@ -438,6 +516,8 @@ impl Glass {
                             ui.add(Slider::new(&mut round, 0.0..=1.0).width(200.0));
                         });
                     });
+                }
+                2 => {
                     section(ui, t!("Развёрнутые окна", "Maximized apps", tw: "最大化視窗"), |ui| {
                         ui.spacing = 4.0;
                         ui.add(Segmented::new(&mut fill, &[t!("Над доком", "With the dock below", tw: "停留在 Dock 上方"), t!("Во весь экран", "Full screen", tw: "全螢幕")]).fit());
@@ -481,7 +561,7 @@ impl Glass {
                         });
                     });
                 }
-                _ => {
+                3 => {
                     section(ui, t!("Пуск", "Start", tw: "開始"), |ui| {
                         ui.spacing = 4.0;
                         SettingsRow::new(t!("Быстрый доступ", "Quick access", tw: "快速存取")).icon(Icon::Star, Color::YELLOW).show(ui, |ui| {
@@ -547,11 +627,41 @@ impl Glass {
                         });
                     });
                 }
+                _ => {
+                    if page == 4 {
+                        section(ui, "Apple Account", |ui| {
+                            ui.heading("Sign in to your Apple Account");
+                            ui.caption("Not available on WinRust. Apple Account, iCloud, Media & Purchases, Family Sharing, and Find My require Apple's services and authentication.");
+                            ui.separator();
+                            for label in ["Account status", "iCloud", "Media & Purchases", "Family Sharing", "Find My"] {
+                                SettingsRow::new(label).icon(Icon::Home, Color::gray(0.45)).show(ui, |ui| {
+                                    ui.secondary("Not available");
+                                });
+                            }
+                        });
+                    } else if matches!(page, 17 | 30 | 31) {
+                        section(ui, page_title, |ui| {
+                            ui.caption(match page {
+                                17 => "Apple Intelligence and Siri require Apple's models, services, and supported hardware.",
+                                30 => "Wallet & Apple Pay require Apple's secure element, payment network, and account services.",
+                                _ => "Game Center requires Apple's account, matchmaking, and achievement services.",
+                            });
+                            ui.separator();
+                            SettingsRow::new("Availability").icon(Icon::Eye, Color::gray(0.45)).show(ui, |ui| {
+                                ui.secondary("Not available on WinRust");
+                            });
+                        });
+                    } else {
+                        settings_pages::show(ui, page, &mut page_flags, &mut page_modes);
+                    }
+                }
             });
         });
         self.cfg = cfg;
+        self.page_flags = page_flags;
+        self.page_modes = page_modes;
         (self.tint, self.clarity, self.appearance, self.round, self.font, self.icon, self.accent) = (tint, clarity, appearance, round, font, icon, accent);
-        (self.search, self.fill, self.float) = (search, fill, float);
+        (self.dock_search, self.fill, self.float) = (search, fill, float);
         if apps != self.apps {
             st::set_dock_apps(&apps);
             self.apps = apps;
@@ -574,18 +684,17 @@ fn shot(file: &str, app: &mut Glass, (w, h): (f32, f32)) -> Result<(), String> {
 }
 
 fn main() -> Result<(), String> {
+    system_controls::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut app = Glass::load();
-    // asked for, or nobody has been here yet: the bar opens the page after a first install, this covers its failing to
     app.welcome = args.iter().any(|a| a == "--welcome") || st::welcome_due();
-    let size = if app.welcome { welcome::WINDOW } else { (820.0, 640.0) };
+    let size = if app.welcome { welcome::WINDOW } else { (980.0, 720.0) };
     if let Some(file) = args.iter().position(|a| a == "--shot").and_then(|i| args.get(i + 1)) {
-        // --page <n> [--tall <height>]: that page of the settings, in a window tall enough to see all of it
         let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)?.parse::<f32>().ok());
-        app.page = arg("--page").map_or(0, |n| n as usize).min(2);
+        app.page = arg("--page").map_or(0, |n| n as usize).min(34);
         return shot(file, &mut app, (size.0, arg("--tall").unwrap_or(size.1)));
     }
-    let options = Options { title: "Oxid".into(), size, min_size: (700.0, 540.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
+    let options = Options { title: "System Settings".into(), size, min_size: (820.0, 620.0), title_bar_follows_theme: true, icon: logo().map(|(width, height, rgba)| rust_glass::WindowIcon { width, height, rgba }), ..Default::default() };
     run(options, app)
 }
 

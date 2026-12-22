@@ -195,6 +195,18 @@ const PLUGINS: &[Plugin] = &[
         glyph: "\u{E8B7}", // folder
     },
     Plugin {
+        name: "winrust-finder-app",
+        title: Tr("Finder", "Finder", "Finder", "Finder", "Finder"),
+        group: APPS,
+        desc: Tr("Отдельный файловый менеджер в стиле Finder: ярлык «WinRust Finder» в меню Пуск. Проводник Windows не заменяется.", "A separate Finder-style file manager: a 'WinRust Finder' Start menu shortcut. Windows Explorer is not replaced.", "Finder スタイルの独立したファイル マネージャーです。スタート メニューに「WinRust Finder」を追加します。Windows Explorer は置き換えません。", "Um gerenciador de arquivos independente no estilo Finder: atalho 'WinRust Finder' no menu Iniciar. O Windows Explorer não é substituído.", "独立的 Finder 风格文件管理器：在开始菜单添加「WinRust Finder」快捷方式，不替换 Windows 资源管理器。"),
+        warn: Tr("Ничего системного не меняется: приложение и ярлык в меню Пуск.", "Nothing in the system changes: just the app and a Start menu shortcut.", "システム設定は変更しません。アプリとスタート メニューのショートカットのみです。", "Nada no sistema é alterado: apenas o aplicativo e um atalho no menu Iniciar.", "不更改任何系统设置：仅安装应用并添加开始菜单快捷方式。"),
+        installed: || files_dir().join(FINDER_EXE).is_file(),
+        actions: Some((finder_install, finder_uninstall)),
+        settings: false,
+        bulk: false,
+        glyph: "\u{EC50}",
+    },
+    Plugin {
         name: "wintools",
         title: Tr("Блокнот, Калькулятор и др.", "Notepad, Calculator & co.", "メモ帳、電卓など", "Bloco de Notas, Calculadora e mais", "记事本、计算器等"),
         group: REPLACE,

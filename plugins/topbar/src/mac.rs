@@ -1,7 +1,7 @@
 // The macOS style: one slim bar of Liquid Glass (liquid.rs) as wide as what is on it. Left to right: Start, a search
 // pill, the apps (a soft tile behind the one in front, a short line under each running one), the tray and status
-// icons, and the time and date on one line. No rim, no shadow, nothing that moves under the pointer: hovering only
-// lights a tile, so a frame is cheap. App icons are scaled smoothly from hi-res sources by GDI+.
+// icons, and the time and date on one line. No rim or shadow; hovering gently magnifies app icons.
+// App icons are scaled smoothly from hi-res sources by GDI+.
 use super::*;
 use windows_sys::Win32::Graphics::GdiPlus::{
     ColorAdjustTypeDefault, ColorMatrix, ColorMatrixFlagsDefault, GdipAddPathArc, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreateImageAttributes, GdipCreatePath, GdipDeletePath, GdipDisposeImage,
@@ -47,7 +47,7 @@ fn size_step() -> i32 {
     [-4, 0, 6, -8][i18n::style::bar_size() as usize % 4]
 }
 
-/// The app icon and the dock's height in logical px: each has its own setting (Oxid settings, Dock); unset, the icon
+/// The app icon and the dock's height in logical px: each has its own setting (macOS settings, Dock); unset, the icon
 /// size setting takes the icon from 30 to 38 px and the dock is 9 px more.
 fn sizes() -> (f32, f32) {
     let g = i18n::style::glass_cfg();
@@ -395,7 +395,7 @@ pub(crate) unsafe fn app_under(bar: HWND) -> bool {
             if cloak == 0 {
                 let mut cls = [0u16; 32];
                 let n = GetClassNameW(w, cls.as_mut_ptr(), 32).max(0) as usize;
-                if matches!(String::from_utf16_lossy(&cls[..n]).as_str(), "Progman" | "WorkerW" | "RustExplorer") {
+                if matches!(String::from_utf16_lossy(&cls[..n]).as_str(), "Progman" | "WorkerW" | "RustExplorer" | "WinRustFinder") {
                     return false; // the desktop
                 }
                 // a maximized app that fills the screen, or a window snapped to a side (it runs the screen's whole height)
@@ -410,7 +410,7 @@ pub(crate) unsafe fn app_under(bar: HWND) -> bool {
     false
 }
 
-/// The apps on the dock, written down for Oxid's settings app when they change (it lists them for the exceptions).
+/// The apps on the dock, written down for macOS settings app when they change (it lists them for the exceptions).
 unsafe fn seen_apps() {
     thread_local! { static LAST: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) }; }
     let n = BTNS.with_borrow(|b| b.len());
@@ -882,6 +882,7 @@ pub(crate) unsafe fn real_name(exe: &str, w: HWND, pin_id: &str) -> String {
     match found {
         Some(n) => n,
         None if low.is_empty() || is_host(exe) => String::new(),
+        None if low.ends_with("\\winrust-finder.exe") => "Finder".into(),
         None if low.ends_with("\\explorer.exe") => t!("Проводник", "File Explorer", ja: "エクスプローラー", pt: "Explorador de Arquivos", zh: "文件资源管理器", tw: "檔案總管").into(),
         None => app_name(exe),
     }
@@ -1000,7 +1001,12 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let key = b.pin.map(|p| -(p as isize) - 1).or_else(|| b.wins.first().map(|&w| w as isize)).unwrap_or(0);
             let att = !act && flash_phase() && flashing_in(&b.wins);
             wash(dc, tile(x, l.bw), if act { 0.13 } else { 0.0 } + lit(k, hot == k), sc(9));
-            let s = (app_rest * (0.7 + 0.3 * appear(key))).round();
+            // The hovered icon grows, with a softer lift for its immediate neighbours. Keep the
+            // magnification inside each fixed hit-test cell: clicks and drag targets therefore stay put.
+            let near = hot != NONE && (hot - k).abs() <= 1;
+            let proximity = hv(10_000 + k, near);
+            let base = app_rest * (0.7 + 0.3 * appear(key));
+            let s = app_icon::dock_magnified(base, l.bw, hot == k, near, proximity);
             let lift = hop(key, !b.wins.is_empty(), att) * sc(4) as f32;
             let ic = match b.pin {
                 Some(p) => PINS.with_borrow(|pins| pins.get(p).map_or(null_mut(), |p| p.icon)),
@@ -1145,14 +1151,14 @@ pub(crate) unsafe fn dib(wdc: HDC, w: i32, h: i32) -> (HBITMAP, *mut u32) {
     (bmp, bits as *mut u32)
 }
 
-/// A first install: opens the welcome page of Oxid's settings, once. The mark is written before the page opens, so a
+/// A first install: opens the welcome page of macOS settings, once. The mark is written before the page opens, so a
 /// bar that starts again in the meantime does not open a second one. The page runs as the user, not as the
 /// administrator the bar is: the settings it writes have to stay the user's own files.
 pub(crate) unsafe fn welcome() {
     if !crate::mac() || !i18n::style::welcome_due() {
         return;
     }
-    let Some(app) = std::env::current_exe().ok().map(|p| p.with_file_name("oxid-settings.exe")).filter(|p| p.exists()) else { return };
+    let Some(app) = std::env::current_exe().ok().map(|p| p.with_file_name("macos-settings.exe")).filter(|p| p.exists()) else { return };
     i18n::style::welcome_seen();
     i18n::launch::executable_args(&app, &["--welcome"]);
 }
