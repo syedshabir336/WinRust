@@ -395,7 +395,7 @@ pub(crate) unsafe fn app_under(bar: HWND) -> bool {
             if cloak == 0 {
                 let mut cls = [0u16; 32];
                 let n = GetClassNameW(w, cls.as_mut_ptr(), 32).max(0) as usize;
-                if matches!(String::from_utf16_lossy(&cls[..n]).as_str(), "Progman" | "WorkerW" | "RustExplorer") {
+                if matches!(String::from_utf16_lossy(&cls[..n]).as_str(), "Progman" | "WorkerW" | "RustExplorer" | "WinRustFinder") {
                     return false; // the desktop
                 }
                 // a maximized app that fills the screen, or a window snapped to a side (it runs the screen's whole height)
@@ -882,6 +882,7 @@ pub(crate) unsafe fn real_name(exe: &str, w: HWND, pin_id: &str) -> String {
     match found {
         Some(n) => n,
         None if low.is_empty() || is_host(exe) => String::new(),
+        None if low.ends_with("\\winrust-finder.exe") => "Finder".into(),
         None if low.ends_with("\\explorer.exe") => t!("Проводник", "File Explorer", ja: "エクスプローラー", pt: "Explorador de Arquivos", zh: "文件资源管理器", tw: "檔案總管").into(),
         None => app_name(exe),
     }
