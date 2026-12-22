@@ -67,7 +67,7 @@
 </tr>
 <tr>
 <td width="33%" valign="top"><b>元に戻せる</b><br>変更前に値を保存し、アンインストール時に復元。ボタン 1 つですべて削除できます。</td>
-<td width="33%" valign="top"><b>自分好みに</b><br>9 つのスタイルと保存した外観（Liquid Glass の Oxid ドック (BETA) を含む）、自由な色、バーの位置、12 言語。</td>
+<td width="33%" valign="top"><b>自分好みに</b><br>11 種類のスタイルと保存した外観（macOS Liquid Glass ドックを含む）、自由な色、バーの位置、12 言語。</td>
 <td width="33%" valign="top"><b>コミュニティ</b><br><a href="https://discord.gg/5H4r7kBsxP">Discord</a> で英語とロシア語で質問やアイデア、設定を共有できます。</td>
 </tr>
 </table>
@@ -173,7 +173,7 @@ WinRust のデスクトップの空白部分を右クリックして **アイコ
 | **ルビー** | 深いガーネットに明るいルビーのアクセント: バーとそのパネルの背後に、上から下へのなめらかなグラデーションとやわらかな光沢 |
 | **Windows 98** (BETA) | クラシックなグレーに濃紺のアクセント、角は直角、Tahoma。色・角・フォントのみで、立体的な枠はまだありません |
 | **Windows 7** (BETA) | Aero 風のガラスのような青、白い文字 |
-| **Oxid** (BETA; [@bloodyhill](https://github.com/bloodyhill)) | GPU で描画する Liquid Glass ドックとパネル。ガラス効果はオフにできます |
+| **macOS** | 滑らかなアプリアイコン、実行中インジケーター、バー・ファイルマネージャー・設定で共有するライト/ダーク配色を備えた Liquid Glass ドック。ガラス効果はオフにできます |
 
 <details>
 <summary><b>保存した外観、テーマ ファイル、プレビューの透過</b></summary>
