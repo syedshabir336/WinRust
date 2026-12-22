@@ -4,14 +4,10 @@ use rust_glass::prelude::*;
 struct Pane {
     intro: &'static str,
     group: &'static str,
-    first: &'static str,
-    second: &'static str,
-    choices: [&'static str; 3],
-    note: &'static str,
 }
 
 fn pane(page: usize) -> Option<Pane> {
-    let (intro, group, first, second, choices, note) = match page {
+    let (intro, group, _, _, _, _) = match page {
         5 => ("Choose how this PC discovers and joins wireless networks.", "Wi-Fi", "Ask to join new networks", "Show Wi-Fi status in the menu bar", ["Automatic", "Ask", "Never"], "Network credentials and radio state are not changed by this visual preference pane."),
         6 => ("Manage nearby devices and how they appear to this PC.", "Bluetooth", "Show Bluetooth in the menu bar", "Notify when a new device is nearby", ["Discoverable", "Paired only", "Off"], "Pairing and radio power require a Windows device integration that is not enabled yet."),
         7 => ("Review connection preferences and network visibility.", "Network", "Show connection status", "Notify about new networks", ["Private", "Public", "Ask each time"], "These choices describe the WinRust presentation only; they do not alter the Windows network profile."),
@@ -41,7 +37,7 @@ fn pane(page: usize) -> Option<Pane> {
         34 => ("Customise the macOS-style menu bar shown by WinRust.", "Menu Bar", "Show date and time", "Show Wi-Fi and battery indicators", ["Full", "Compact", "Minimal"], "These options affect the WinRust menu-bar presentation only."),
         _ => return None,
     };
-    Some(Pane { intro, group, first, second, choices, note })
+    Some(Pane { intro, group })
 }
 
 /// Live device controls. Values are read from Windows on every frame; a change is sent
