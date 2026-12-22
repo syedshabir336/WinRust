@@ -1918,7 +1918,9 @@ unsafe fn paint_chrome(hwnd: HWND) {
     let bg = CreateSolidBrush(pal().bg);
     FillRect(dc, &cr, bg);
     DeleteObject(bg);
-    winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
+    let glass_active = winrust_common::style::style() == winrust_common::style::Style::Mac;
+    let glass_ready = glass_active && glass::paint(dc, cr.right.max(1) as u32, cr.bottom.max(1) as u32, scale(), winrust_common::style::style().light());
+    if !glass_ready { winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0); }
     SetBkMode(dc, TRANSPARENT as i32);
     let l = layout(cr.right, labels.len());
     let mac = winrust_common::style::style() == winrust_common::style::Style::Mac;
@@ -2075,6 +2077,7 @@ unsafe fn paint_chrome(hwnd: HWND) {
     DeleteObject(bmp);
     DeleteDC(dc);
     if BUSY.get() { SetTimer(hwnd, 4, 16, None); } else { KillTimer(hwnd, 4); }
+    if glass_active { SetTimer(hwnd, 6, 33, None); } else { KillTimer(hwnd, 6); }
     EndPaint(hwnd, &ps);
 }
 
@@ -2357,6 +2360,7 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_ERASEBKGND => return 1,
         WM_SIZE => { hide_tip(h); place_edit(h); InvalidateRect(h, ptr::null(), 0); } // the pill and the tabs re-flow: repaint it all
         WM_TIMER if wp == 4 => { InvalidateRect(h, ptr::null(), 0); }
+        WM_TIMER if wp == 6 => { InvalidateRect(h, ptr::null(), 0); }
         WM_TIMER if wp == TIP_TIMER => { KillTimer(h, TIP_TIMER); show_tip(h, HOT.get()); }
         WM_MOUSEMOVE => {
             if let Some(mut d) = TABDRAG.get() {
