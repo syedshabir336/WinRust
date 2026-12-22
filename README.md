@@ -70,7 +70,7 @@
 </tr>
 <tr>
 <td width="33%" valign="top"><b>Reversible</b><br>Every value is saved before it changes and put back on uninstall. One button removes everything.</td>
-<td width="33%" valign="top"><b>Yours</b><br>Nine styles plus saved looks, including the Liquid Glass Oxid dock (BETA), any colour, the bar on any edge, 12 languages.</td>
+<td width="33%" valign="top"><b>Yours</b><br>Eleven styles plus saved looks, including the macOS Liquid Glass dock and matching window palette, any colour, the bar on any edge, 12 languages.</td>
 <td width="33%" valign="top"><b>Together</b><br>Help, ideas and setups in English and Russian on <a href="https://discord.gg/5H4r7kBsxP">Discord</a>.</td>
 </tr>
 </table>
@@ -166,6 +166,8 @@ Every change is reversible: uninstall puts back the values that were there befor
 
 The gear at the left end of the bar opens **Bar settings**; a style picked on its **Theme** page applies at once to the bar, the file manager (rust-explorer) and the search window (Alt+Space):
 
+The **macOS** look uses the same shared palette in the top bar, Rust Explorer and WinRust Settings. Its floating dock scales app icons smoothly, marks running apps, and uses the Liquid Glass renderer for the dock and flyout panels. Choose light, dark or follow the Windows app appearance in the macOS glass settings. The previous **Oxid** style name remains accepted in saved theme files.
+
 | Style | Look |
 |---|---|
 | **Normal** | Windows 11 blue, the bar at the bottom |
@@ -176,7 +178,7 @@ The gear at the left end of the bar opens **Bar settings**; a style picked on it
 | **Ruby** | Deep garnet with a bright ruby accent: a smooth top-to-bottom gradient with a soft gloss, behind the bar and its panels |
 | **Windows 98** (BETA) | Classic grey with a navy accent, square corners, Tahoma. Colours, corners and font only: no 3D bevels yet |
 | **Windows 7** (BETA) | Aero-like glass blue with white text |
-| **Oxid** (BETA; by [@bloodyhill](https://github.com/bloodyhill)) | Liquid Glass dock and panels rendered on the GPU; the glass can be turned off |
+| **macOS** | A centered Liquid Glass dock with smooth app icons, running-app indicators, translucent panels and a shared light/dark palette across the bar, file manager and settings. Glass can be turned off |
 
 <details>
 <summary><b>Saved looks, theme files, and preview transparency</b></summary>
