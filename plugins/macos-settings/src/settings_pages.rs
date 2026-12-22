@@ -110,10 +110,12 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
             33 => "Open Printers and scanners",
             _ => "Open Windows Settings",
         };
-        if ui.link(label).clicked() {
-            if let Some(uri) = windows_settings_uri(page) {
+        if let Some(uri) = windows_settings_uri(page) {
+            if ui.link(label).clicked() {
                 open_windows_settings(uri);
             }
+        } else {
+            ui.caption("This category has no direct Windows Settings destination; it remains an informational WinRust page.");
         }
         if page == 20 {
             ui.caption("Brightness controls appear here when Windows detects a supported built-in display or compatible monitor. External monitor support depends on its hardware.");
