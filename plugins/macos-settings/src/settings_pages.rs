@@ -111,7 +111,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                             });
                         }
                     }
-                    None => ui.caption("No Bluetooth radio was detected."),
+                    None => { ui.caption("No Bluetooth radio was detected."); },
                 }
                 ui.caption("The switch changes the actual Windows Bluetooth radio. Device discovery and pairing are not yet exposed here.");
             });
@@ -127,8 +127,8 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                             ui.secondary(if plugged { "AC adapter" } else { "Battery" });
                         });
                     }
-                    Some(_) => ui.caption("Windows reports that this PC has no battery."),
-                    None => ui.caption("Windows could not read battery status."),
+                    Some(_) => { ui.caption("Windows reports that this PC has no battery."); },
+                    None => { ui.caption("Windows could not read battery status."); },
                 }
             });
             section(ui, "Power mode", |ui| {
@@ -192,7 +192,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                             let _ = crate::system_controls::set_volume(level as f32 / 4.0);
                         }
                     }
-                    None => ui.caption("No active default audio output device was found."),
+                    None => { ui.caption("No active default audio output device was found."); },
                 }
                 if let Some(muted) = crate::system_controls::muted() {
                     let mut on = muted;
@@ -219,7 +219,7 @@ pub fn show(ui: &mut Ui, page: usize, _flags: &mut [bool; 70], _modes: &mut [usi
                             let _ = crate::system_controls::set_brightness(level as u32 * 25);
                         }
                     }
-                    _ => ui.caption("No DDC/CI brightness control was detected. Many built-in laptop panels require the Windows WMI brightness interface, which is not yet supported here; external monitors must support DDC/CI."),
+                    _ => { ui.caption("No DDC/CI brightness control was detected. Many built-in laptop panels require the Windows WMI brightness interface, which is not yet supported here; external monitors must support DDC/CI."); },
                 }
                 ui.caption("Brightness changes are sent directly to compatible physical monitors through the Windows monitor API.");
             });
