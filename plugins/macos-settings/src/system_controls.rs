@@ -106,6 +106,12 @@ pub fn wifi_scan() -> bool {
         WlanFreeMemory(interfaces as _);
         WlanCloseHandle(handle, null());
         if let Ok(mut slot) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
+        if started {
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_secs(2));
+                if let Ok(mut slot) = WIFI_LIST_CACHE.get_or_init(|| Mutex::new(None)).lock() { *slot = None; }
+            });
+        }
         started
     }
 }
