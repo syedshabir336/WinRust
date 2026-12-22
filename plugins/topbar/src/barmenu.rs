@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn the_legacy_oxid_key_still_selects_macos_settings() {
-        assert_eq!(parse("oxid\\n"), parse("macos\\n"));
+        assert_eq!(parse("oxid\n"), parse("macos\n"));
     }
 
     #[test]
