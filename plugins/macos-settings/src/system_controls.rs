@@ -312,7 +312,8 @@ const SLEEP_IDLE: windows_sys::core::GUID = windows_sys::core::GUID {
     data1: 0x29f6c1db, data2: 0x86da, data3: 0x48c5,
     data4: [0x9f, 0xdb, 0xf2, 0xb6, 0x7b, 0x1f, 0x44, 0xda],
 };
-const TIMEOUT_STEPS: [u32; 7] = [60, 300, 600, 900, 1800, 3600, 0];
+// PowrProf stores idle timeout indexes in minutes (zero means Never).
+const TIMEOUT_STEPS: [u32; 7] = [1, 5, 10, 15, 30, 60, 0];
 
 fn power_timeout_ids(kind: PowerTimeout) -> (&'static windows_sys::core::GUID, &'static windows_sys::core::GUID) {
     match kind {
