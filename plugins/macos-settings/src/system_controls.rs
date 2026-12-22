@@ -92,7 +92,11 @@ pub fn wifi_radio() -> Option<(bool, bool)> {
         WlanFreeMemory(list as _);
         WlanCloseHandle(handle, null());
         found.then_some((soft, hard))
+    };
+    if let Ok(mut slot) = WIFI_WLAN_CACHE.get_or_init(|| Mutex::new(None)).lock() {
+        *slot = Some((Instant::now(), value));
     }
+    value
 }
 
 
@@ -390,12 +394,12 @@ impl Drop for BrightnessMonitors {
     fn drop(&mut self) { for m in &self.0 { unsafe { DestroyPhysicalMonitor(m.handle); } } }
 }
 
-unsafe extern "system" fn collect_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+unsafe extern "system" fn collect_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> i32 {
     let out = &mut *(data as *mut Vec<PhysicalMonitor>);
     let mut count = 0u32;
-    if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, &mut count) == 0 || count == 0 || count > 16 { return 1; }
+    if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor as isize, &mut count) == 0 || count == 0 || count > 16 { return 1; }
     let mut items: Vec<PhysicalMonitor> = (0..count).map(|_| std::mem::zeroed()).collect();
-    if GetPhysicalMonitorsFromHMONITOR(monitor, count, items.as_mut_ptr()) != 0 { out.extend(items); }
+    if GetPhysicalMonitorsFromHMONITOR(monitor as isize, count, items.as_mut_ptr()) != 0 { out.extend(items); }
     1
 }
 
