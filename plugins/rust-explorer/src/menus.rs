@@ -193,12 +193,12 @@ pub(super) fn quick_menu(h: HWND, paths: &[PathBuf], extra: &[(u32, &str)], at: 
             add(MENU_LOCATION, "\u{E838}", t!("Открыть расположение файла", "Open file location", ja: "ファイルの場所を開く", pt: "Abrir local do arquivo", zh: "打开文件所在的位置", es: "Abrir ubicación del archivo", de: "Dateispeicherort öffnen", fr: "Ouvrir l’emplacement du fichier", tw: "開啟檔案位置"));
         }
         menu::sep(m);
-        add(MENU_CUT, "\u{E8C6}", t!("Вырезать", "Cut", ja: "切り取り", pt: "Recortar", zh: "剪切", es: "Cortar", de: "Ausschneiden", fr: "Couper", tw: "剪下"));
-        add(MENU_COPY, "\u{E8C8}", t!("Копировать", "Copy", ja: "コピー", pt: "Copiar", zh: "复制", es: "Copiar", de: "Kopieren", fr: "Copier", tr: "Kopyala", tw: "複製"));
-        add(MENU_COPY_PATH, "\u{E71B}", copy_path_label());
+        add(MENU_CUT, "\u{E8C6}", if winrust_common::style::style() == winrust_common::style::Style::Mac { "Cut\t⌘X" } else { t!("Вырезать", "Cut", ja: "切り取り", pt: "Recortar", zh: "剪切", es: "Cortar", de: "Ausschneiden", fr: "Couper", tw: "剪下") });
+        add(MENU_COPY, "\u{E8C8}", if winrust_common::style::style() == winrust_common::style::Style::Mac { "Copy\t⌘C" } else { t!("Копировать", "Copy", ja: "コピー", pt: "Copiar", zh: "复制", es: "Copiar", de: "Kopieren", fr: "Copier", tr: "Kopyala", tw: "複製") });
+        add(MENU_COPY_PATH, "\u{E71B}", if winrust_common::style::style() == winrust_common::style::Style::Mac { "Copy as Path\t⌥⌘C" } else { copy_path_label() });
         let share_entries = share::append_submenu(m, paths);
         reuse(MENU_RENAME, "\u{E8AC}");
-        add(MENU_DELETE, "\u{E74D}", t!("Удалить", "Delete", ja: "削除", pt: "Excluir", zh: "删除", es: "Eliminar", de: "Löschen", fr: "Supprimer", tr: "Sil", tw: "刪除"));
+        add(MENU_DELETE, "\u{E74D}", if winrust_common::style::style() == winrust_common::style::Style::Mac { "Move to Trash\t⌘⌫" } else { t!("Удалить", "Delete", ja: "削除", pt: "Excluir", zh: "删除", es: "Eliminar", de: "Löschen", fr: "Supprimer", tr: "Sil", tw: "刪除") });
         menu::sep(m);
         reuse(MENU_EXTRACT, "\u{E896}");
         reuse(MENU_ZIP, "\u{E8B7}");
@@ -207,7 +207,7 @@ pub(super) fn quick_menu(h: HWND, paths: &[PathBuf], extra: &[(u32, &str)], at: 
         reuse(MENU_PIN, "\u{E718}");
         menu::sep(m);
         reuse(MENU_CALC_SIZE, "\u{E9D9}");
-        add(MENU_PROPERTIES, "\u{E946}", properties_label());
+        add(MENU_PROPERTIES, "\u{E946}", if winrust_common::style::style() == winrust_common::style::Style::Mac { "Get Info\t⌘I" } else { properties_label() });
         add(MENU_MORE, "\u{E712}", more_label());
         (menu::track_at(h, m, at) as u32, share_entries)
     }
