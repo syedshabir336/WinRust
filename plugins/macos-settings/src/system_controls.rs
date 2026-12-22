@@ -271,7 +271,7 @@ fn power_scheme_name(guid: &GUID) -> String {
     use windows_sys::Win32::System::Power::PowerReadFriendlyName;
     let mut bytes = 0u32;
     unsafe { PowerReadFriendlyName(null_mut(), guid, null(), null(), null_mut(), &mut bytes); }
-    if bytes < 2 || bytes > 64 * 1024 { return "Unknown plan".into(); }
+    if !(2..=64 * 1024).contains(&bytes) { return "Unknown plan".into(); }
     let mut buffer = vec![0u8; bytes as usize];
     if unsafe { PowerReadFriendlyName(null_mut(), guid, null(), null(), buffer.as_mut_ptr(), &mut bytes) } != ERROR_SUCCESS {
         return "Unknown plan".into();
@@ -395,12 +395,16 @@ impl Drop for BrightnessMonitors {
 }
 
 unsafe extern "system" fn collect_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> i32 {
-    let out = &mut *(data as *mut Vec<PhysicalMonitor>);
-    let mut count = 0u32;
-    if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor as isize, &mut count) == 0 || count == 0 || count > 16 { return 1; }
-    let mut items: Vec<PhysicalMonitor> = (0..count).map(|_| std::mem::zeroed()).collect();
-    if GetPhysicalMonitorsFromHMONITOR(monitor as isize, count, items.as_mut_ptr()) != 0 { out.extend(items); }
-    1
+    // EnumDisplayMonitors invokes this callback synchronously with the Vec pointer
+    // supplied by physical_monitors; the Win32 monitor APIs write into owned storage.
+    unsafe {
+        let out = &mut *(data as *mut Vec<PhysicalMonitor>);
+        let mut count = 0u32;
+        if GetNumberOfPhysicalMonitorsFromHMONITOR(monitor as isize, &mut count) == 0 || count == 0 || count > 16 { return 1; }
+        let mut items: Vec<PhysicalMonitor> = (0..count).map(|_| std::mem::zeroed()).collect();
+        if GetPhysicalMonitorsFromHMONITOR(monitor as isize, count, items.as_mut_ptr()) != 0 { out.extend(items); }
+        1
+    }
 }
 
 fn physical_monitors() -> BrightnessMonitors {
