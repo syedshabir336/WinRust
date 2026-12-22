@@ -138,9 +138,13 @@ unsafe fn paint(hwnd: HWND) {
     label(dc, &clock, right - 126, 48, text_color, font);
     label(dc, &date, right - 210, 76, dim, font);
     net_icon(dc, right - 238, h / 2, icon_sc(15), font);
-    let battery = BAT.get();
-    let battery_label = if battery >= 0 { format!("▰ {}%", battery) } else { "▰".to_string() };
-    let battery_color = if battery >= 0 && battery <= 15 { BAD } else { text_color };
+    let (battery, on_ac) = BAT.get();
+    let battery_label = if battery >= 0 {
+        format!("▰ {}{}%", if on_ac { "⚡ " } else { "" }, battery)
+    } else {
+        "▰".to_string()
+    };
+    let battery_color = if (0..=15).contains(&battery) { BAD } else { text_color };
     label(dc, &battery_label, right - 318, 68, battery_color, font);
     DeleteObject(font);
     EndPaint(hwnd, &ps);
