@@ -42,15 +42,15 @@ unsafe fn paint(hwnd: HWND) {
     let dc = BeginPaint(hwnd, &mut ps);
     let mut r: RECT = zeroed();
     GetClientRect(hwnd, &mut r);
-    let p = pal(style());
+    let p = pal();
     let bg = CreateSolidBrush(p.bg);
     FillRect(dc, &r, bg);
     DeleteObject(bg);
     let scale = super::display_scale();
     let font = CreateFontW(
         (-(13.0 * scale).round() as i32), 0, 0, 0, FW_NORMAL as i32, 0, 0, 0,
-        DEFAULT_CHARSET as u32, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, wide("Segoe UI Variable").as_ptr()
+        DEFAULT_CHARSET as u32, OUT_DEFAULT_PRECIS as u32, CLIP_DEFAULT_PRECIS as u32,
+        CLEARTYPE_QUALITY as u32, (DEFAULT_PITCH | FF_DONTCARE) as u32, wide("Segoe UI Variable").as_ptr()
     );
     let text_color = p.text;
     let dim = p.dim;
