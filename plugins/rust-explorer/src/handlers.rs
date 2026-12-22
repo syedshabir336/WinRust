@@ -598,6 +598,19 @@ pub(super) unsafe fn handle_list_key(h: HWND, vk: u32, mods: u32) -> bool {
         return true;
     }
     let (list, dir, paths) = selected();
+    // Finder-style Command shortcuts: Command is mapped to MOD_CONTROL by explorer_mods().
+    if winrust_common::style::style() == winrust_common::style::Style::Mac {
+        use winrust_common::shortcuts::MOD_CONTROL;
+        if mods == MOD_CONTROL {
+            match vk {
+                0x08 if !paths.is_empty() && !in_zip() => { delete_in_background(h, &paths); return true; } // Command+Backspace: Move to Trash
+                0x49 if !paths.is_empty() => { properties_many(h, &paths); return true; } // Command+I: Get Info
+                0x26 => { if let Some(parent) = up_target(&dir) { load(h, parent); } return true; } // Command+Up: enclosing folder
+                0x28 if !paths.is_empty() => { for p in &paths { unsafe { activate(h, p.clone(), p.is_dir()) }; } return true; } // Command+Down: open
+                _ => {}
+            }
+        }
+    }
     // Enter / Space / Left / Right on a date heading folds or unfolds its group
     let focus_hdr = ST.with_borrow(|st| {
         let i = put(list, LVM_GETNEXTITEM, usize::MAX, LVNI_FOCUSED as isize);
