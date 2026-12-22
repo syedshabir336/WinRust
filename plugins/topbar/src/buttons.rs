@@ -450,22 +450,17 @@ pub(super) fn drag_slot(axis: i32, x0: i32, bw: i32, gap: i32, count: i32, apps_
 pub(super) fn layout(w: i32) -> Layout {
     if mac_dock() {
         // the dock: apps from the left in even cells, the right group at the right end as in the other styles
+        // A macOS Dock is an app shelf, not a Windows taskbar: no Start, Search,
+        // Task View, notification area, status cluster or clock live in this surface.
         let pad = mac::pad();
-        let g = mac::group_gap(); // the pieces of the right group stand apart
-        let clock = (w - pad - clock_w(), w - pad);
-        let bell = if mac::bell_w() > 0 { mac::bell_w() + g } else { 0 }; // the bell stands between them and the clock
-        let power = (clock.0 - g - bell - sc(32) * power_keys().len() as i32, clock.0 - g - bell);
-        let sys = (power.0 - sys_w(), power.0);
-        let wid = (sys.0 - g - widgets::width() - argus::width(), sys.0 - g);
-        let apps = (wid.0 - sc(24) * tray_count() as i32, wid.0);
-        let start_w = mac::cell();
         let n = primary_n() as i32;
         let a0 = mac::apps_x0();
-        let room = (apps.0 - mac::divider_room() - a0).max(0);
-        let bw = fit::dock_cell(n - 1, room, start_w, sc(16));
-        let btn_x = (0..n).map(|i| if i == 0 { pad } else { a0 + (i - 1) * bw }).collect();
-        let btn_w = (0..n).map(|i| if i == 0 { start_w } else { bw }).collect();
-        return Layout { lead: 0, gear_x: -100_000, start_x: pad, x0: a0 - bw, bw, gap: 0, power, apps, sys, wid, clock, btn_x, btn_w, edge: false };
+        let bw = mac::cell();
+        let apps = (w - pad, w - pad);
+        let empty = (apps.0, apps.0);
+        let btn_x = (0..n).map(|i| pad + i * bw).collect();
+        let btn_w = (0..n).map(|_| bw).collect();
+        return Layout { lead: 0, gear_x: -100_000, start_x: pad - bw, x0: a0 - bw, bw, gap: 0, power: empty, apps, sys: empty, wid: empty, clock: empty, btn_x, btn_w, edge: false };
     }
     let gap = sc(4);
     let clock = (w - sc(6) - clock_w(), w - sc(6));
@@ -551,26 +546,10 @@ pub(super) unsafe fn hit(hwnd: HWND, x: i32, y: i32) -> i32 {
         let n = primary_n() as i32;
         let (sx, sw, _) = mac::search();
         let (tx, tw) = mac::taskview();
-        if x < l.start_x + l.btn_width(0) {
-            return 0; // Start reaches to the bar's left end
-        }
-        if sw > 0 && x >= sx && x < sx + sw {
-            return SEARCH;
-        }
-        if tw > 0 && x >= tx && x < tx + tw {
-            return TASKVIEW;
-        }
-        let bx = mac::bell_x(&l);
-        if mac::bell_w() > 0 && x >= bx && x < bx + mac::bell_w() {
-            return BELL;
-        }
         let a0 = mac::apps_x0();
-        let apps_end = (a0 + (n - 1) * l.bw).min(l.apps.0 - mac::divider_room());
+        let apps_end = a0 + (n - 1) * l.bw;
         if n > 1 && l.bw > 0 && x >= a0 && x < apps_end {
             return 1 + (x - a0) / l.bw;
-        }
-        if x < l.apps.0 {
-            return NONE; // a divider's air
         }
     } else if sl {
         if x < l.start_x + l.bw {
