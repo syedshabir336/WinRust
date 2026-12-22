@@ -113,7 +113,7 @@ pub(super) unsafe fn populate(new: HMENU) -> Choices {
     let mut new_icons = Vec::new();
     for (i, k) in new_kinds.iter().enumerate() {
         let label = if mac && k.is_folder() {
-            format!("New Folder\\t{}", key.format().replace("Ctrl+Shift", "⌘⇧"))
+            format!("New Folder\t{}", key.format().replace("Ctrl+Shift", "⌘⇧"))
         } else if mac {
             k.label.clone()
         } else {
